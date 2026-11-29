@@ -48,7 +48,22 @@ class FazeCore(private val app: Application) : EngineListener {
     val link: LinkServer = LinkServer(linkPeers, settings.linkId, { android.os.Build.MODEL ?: "Phone" }, handler = { _, msg -> serve(msg) }, onChange = { main.post { linkTick++; if (!link.pairingOpen()) linkCode = ""; syncClipWatch() } })
 
     /** Everything either side may ask of this phone: the same services for a computer or a phone, and for a phone that connected to this one or that this one connected to. */
-    private fun serve(msg: JSONObject): JSONObject? =
+    private fun serve(msg: JSONObject): JSONObject? {
+        if (msg.optString("t").startsWith("screen_")) executor.execute { ensureAccessibility() }
+        return serveRequest(msg)
+    }
+
+    /** Screen control needs the accessibility service when there is no root: switch it on with root, or ask the person with a notification. */
+    private var lastEnsure = 0L
+    private fun ensureAccessibility() {
+        if (a11yEnabled(app)) return
+        val now = System.currentTimeMillis()
+        if (now - lastEnsure < 30_000) return
+        lastEnsure = now
+        if (rootNow) A11yAccess.enableWithRoot() else A11yAccess.prompt(app)
+    }
+
+    private fun serveRequest(msg: JSONObject): JSONObject? =
         sync.handle(msg) ?: peerTasks.handle(msg) ?: screenShare.handle(msg) ?: phoneFiles.handle(msg) ?: phoneModels.handle(msg) ?: phoneMedia.handle(msg) ?: phoneInbox.handle(msg) ?: phoneClip.handle(msg) ?: phoneVideo.handle(msg) ?: pcFrames.handle(msg) ?: screenStream.handle(msg)
 
     fun setLink(on: Boolean) {
