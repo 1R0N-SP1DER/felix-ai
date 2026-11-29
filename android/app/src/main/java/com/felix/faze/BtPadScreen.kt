@@ -42,15 +42,17 @@ fun BtPadScreen(core: FazeCore, onBack: () -> Unit) {
     val state = remember { PadState({ _, _ -> }, { pad.send(it) }) }
 
     fun visible() {
-        try { context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)) } catch (_: Exception) { problem = "Open Bluetooth settings and make the phone visible." }
+        try { context.startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE).putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300)) } catch (_: Throwable) { problem = "Open Bluetooth settings and make the phone visible." }
     }
-    fun begin() { problem = pad.start(); listVersion++; if (problem == null && pad.host == null) visible() }
+    fun begin() { problem = try { pad.start() } catch (e: Throwable) { "Could not start: " + (e.message ?: e.javaClass.simpleName) }; listVersion++; if (problem == null && pad.host == null) visible() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) begin() else problem = "Allow Bluetooth for Faze, then try again."
     }
     fun go() {
-        if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        else begin()
+        try {
+            if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) ask.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            else begin()
+        } catch (e: Throwable) { problem = "Could not start: " + (e.message ?: e.javaClass.simpleName) }
     }
 
     // Tilt steering: the phone's lean drives the left stick, for racing games.
