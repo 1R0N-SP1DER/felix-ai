@@ -48,6 +48,7 @@ fun PhoneRemoteScreen(core: FazeCore, deviceId: String, onBack: () -> Unit) {
     val micPlayer = remember(deviceId) { PhoneAudio("audio", { m -> core.phoneAsk(deviceId, m, 15_000) }, AndroidSink(), { e -> note = e }) }
     val soundPlayer = remember(deviceId) { PhoneAudio("sound", { m -> core.phoneAsk(deviceId, m, 15_000) }, AndroidSink(), { e -> note = e }) }
     var live by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(true) }
     var liveSize by remember { mutableStateOf(720 to 1280) }
     var micOn by remember { mutableStateOf(false) }
     var soundOn by remember { mutableStateOf(false) }
@@ -55,6 +56,17 @@ fun PhoneRemoteScreen(core: FazeCore, deviceId: String, onBack: () -> Unit) {
 
     fun run(block: () -> Unit) {
         Thread { try { block() } catch (e: Exception) { note = e.message ?: "that did not work" } }.start()
+    }
+
+    // Live video is the default: it starts as soon as the screen opens. Pictures are only the fallback if it cannot start.
+    LaunchedEffect(deviceId) {
+        note = "Starting live video…"
+        core.phoneFrames.reset()
+        try {
+            val size = withContext(Dispatchers.IO) { remote.startVideo() }
+            liveSize = size; live = true; note = ""
+        } catch (e: Exception) { note = (e.message ?: "live video could not start") + " Using pictures." }
+        starting = false
     }
 
     LaunchedEffect(live) {
@@ -66,8 +78,8 @@ fun PhoneRemoteScreen(core: FazeCore, deviceId: String, onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(deviceId, view, live) {
-        while (isActive && !live) {
+    LaunchedEffect(deviceId, view, live, starting) {
+        while (isActive && !live && !starting) {
             val t0 = System.currentTimeMillis()
             try {
                 val jpeg = withContext(Dispatchers.IO) { if (view == "screen") remote.screen() else remote.camera(view) }
