@@ -138,9 +138,7 @@ class ChatEngine(
         val steps = ArrayList<String>()
         val effort = config.effort()
         Effort.active = Effort.norm(effort)
-        val asked = history.lastOrNull { it.first == "user" }?.second ?: ""
-        val lookup = if ("search_web" in agent.toolNames() && Persona.needsLookup(asked)) Persona.LOOKUP_NOTE else ""
-        val system = Persona.system(config.userName(), written = true) + config.memoryBlock() + Persona.toolNote(agent.toolNames()) + lookup + Effort.directive(effort) + ResponseLength.directive(config.lengthSetting())
+        val system = Persona.system(config.userName(), written = true) + config.memoryBlock() + Persona.toolNote(agent.toolNames()) + Persona.INITIATIVE + Effort.directive(effort) + ResponseLength.directive(config.lengthSetting())
         ReplyLimit.tokens = ResponseLength.tokens(config.lengthSetting())
         val reviewing = Effort.reviews(effort)
         val seen = ArrayList<Source>()

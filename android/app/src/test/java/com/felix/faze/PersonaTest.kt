@@ -21,15 +21,8 @@ class PersonaTest {
         assertFalse(n.contains("only when the user asks for it right now"))
     }
 
-    @Test fun currentQuestionsNeedALookup() {
-        assertTrue(Persona.needsLookup("what's the most lightweight, privacy oriented browser for Android?"))
-        assertTrue(Persona.needsLookup("best browser with a locked mode"))
-        assertTrue(Persona.needsLookup("what is the latest Pixel"))
-        assertTrue(Persona.needsLookup("how much does it cost"))
-    }
-
-    @Test fun smallTalkDoesNot() {
-        assertFalse(Persona.needsLookup("yeah dude you're right"))
-        assertFalse(Persona.needsLookup("tell me a joke"))
+    @Test fun standingAttitudeIsToGoTheExtraMile() {
+        assertTrue(Persona.INITIATIVE.contains("Do not take the shortest route"))
+        assertTrue(Persona.INITIATIVE.contains("without being asked"))
     }
 }
