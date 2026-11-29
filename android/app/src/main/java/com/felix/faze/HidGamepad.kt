@@ -89,7 +89,7 @@ object WheelTilt {
         // the reading along the screen's right direction is negative when the phone leans clockwise (the right edge goes down)
         val along = when (rotation) { 1 -> -accel[1]; 2 -> -accel[0]; 3 -> accel[1]; else -> accel[0] }
         val lean = -along // positive = leaning clockwise = steer right
-        val deg = Math.toDegrees(Math.asin((lean / G).coerceIn(-1f, 1f)).toDouble()).toFloat()
+        val deg = Math.toDegrees(Math.asin((lean / G).coerceIn(-1f, 1f).toDouble())).toFloat()
         val mag = ((Math.abs(deg) - dead) / (full - dead)).coerceIn(0f, 1f)
         val v = if (deg < 0) -mag else mag
         return if (invert) -v else v
