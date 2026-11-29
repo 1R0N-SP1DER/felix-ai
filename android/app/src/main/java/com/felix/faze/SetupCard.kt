@@ -74,7 +74,7 @@ fun SetupCard() {
         tick++
     }
     val items = remember(tick) { state(context) }
-    SettingsCard("Set up without root") {
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         Hint("With root none of this is needed. Without it, each of these unlocks something. " + SetupChecks.summary(items) + ".")
         for (i in items) {
             Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
