@@ -422,6 +422,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
      * morphs into Faze's while it slides up, and Faze says a line about it.
      */
     private fun morphFromGoogle(line: String, spoken: Boolean) {
+        core.noteOpening(line)
         if (line in GoogleTakeover.OPEN_LINES) {
             // A plain greeting (volume keys): no pretending to be Google, just the line.
             quip = line

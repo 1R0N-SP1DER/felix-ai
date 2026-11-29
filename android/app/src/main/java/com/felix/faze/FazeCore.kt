@@ -737,6 +737,11 @@ class FazeCore(private val app: Application) : EngineListener {
         for (sentence in Speakable.split(Speakable.clean(text), true).first) speaker.speak(sentence)
     }
 
+    /** The overlay said this out loud as it opened: the model must know, so what the person says next makes sense to it. Only in a chat that has not started. */
+    fun noteOpening(line: String) {
+        if (messages.isEmpty()) engine.opening = line
+    }
+
     /** The overlay's opening line: the saved sound when there is one (works offline, costs nothing), else the usual voice. */
     fun speakOpening(line: String) {
         val i = GoogleTakeover.LINES.indexOf(line)
@@ -866,6 +871,7 @@ class FazeCore(private val app: Application) : EngineListener {
 
     fun newChat() {
         stop()
+        engine.opening = null
         messages.clear()
         chatId = newId()
         timing = ""
@@ -878,6 +884,7 @@ class FazeCore(private val app: Application) : EngineListener {
             val record = store.load(id)
             main.post {
                 if (record != null) {
+                    engine.opening = null
                     messages.clear()
                     messages.addAll(record.messages)
                     chatId = record.id
