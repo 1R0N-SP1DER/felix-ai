@@ -70,13 +70,14 @@ fun DevicesScreen(core: FazeCore, onBack: () -> Unit, onOpen: (String) -> Unit =
     val on = core.settings.linkOn
     Column(modifier = Modifier.fillMaxSize().background(Palette.Bg)) {
         PageHeader("Devices", onBack)
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Overview(core, rows)
-            Hint("Screen control and file access are in Settings > Advanced > Devices. This phone is the hub. Any number of computers can pair with it and work with it as one Faze.")
-            if (rows.isEmpty()) Text("No devices yet.", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
+        var tool by remember { mutableStateOf("") }
+        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            if (rows.isEmpty()) Text("No devices yet. Pair a computer or another phone below.", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 8.dp))
             for (d in rows) DeviceCard(core, d, onOpen) { core.removeDevice(d.id) }
-            SetupCard()
-            SettingsCard("Check screen sharing") {
+            Overview(core, rows)
+            Text("ADD AND SET UP", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
+            Tool("setup", "Setup check", "What still needs turning on", tool, { tool = it }) { SetupCard() }
+            Tool("check", "Check screen sharing", "Find out why a screen is black or slow", tool, { tool = it }) {
                 var lines by remember { mutableStateOf<List<String>>(emptyList()) }
                 var busy by remember { mutableStateOf(false) }
                 Hint("Tries a screenshot, live video and fast touch exactly as a computer would, and says which step fails. Takes a few seconds. Leave a normal app open on the phone.")
@@ -85,12 +86,12 @@ fun DevicesScreen(core: FazeCore, onBack: () -> Unit, onOpen: (String) -> Unit =
                 }
                 for (l in lines) Text(l, color = Palette.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             }
-            SettingsCard("Use this phone as a controller") {
+            Tool("pad", "Bluetooth controller", if (core.btPad.active) core.btPad.status else "Use this phone as a game pad for another phone", tool, { tool = it }) {
                 Hint("Turns this phone into a Bluetooth game controller for another phone, like a normal pad. No app is needed on the other phone.")
                 if (core.btPad.active) Text(core.btPad.status, color = Palette.Accent, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                 WideButton("Bluetooth controller") { onPad() }
             }
-            SettingsCard("Pair another phone") {
+            Tool("phone", "Pair another phone", "Look at and control phones, no root needed", tool, { tool = it }) {
                 var host by remember { mutableStateOf("") }
                 var pcode by remember { mutableStateOf("") }
                 Hint("On the other phone open Devices, turn on Allow devices and show a pairing code. Then find it here or type its address, and enter the code. Works without root.")
@@ -103,7 +104,7 @@ fun DevicesScreen(core: FazeCore, onBack: () -> Unit, onOpen: (String) -> Unit =
                 Hint("The first box is the address (for example 192.168.1.20), the second the code.")
                 WideButton("Pair") { if (host.isNotBlank() && pcode.isNotBlank()) core.pairPhone(host, pcode) }
             }
-            SettingsCard("Pair a computer") {
+            Tool("pc", "Pair a computer", "This phone is the hub; computers pair with it", tool, { tool = it }) {
                 SettingRow("Allow computers", "Opens a port on this phone so a paired computer can connect. Everything after pairing is encrypted.", last = !on) {
                     FazeSwitch(on, { core.setLink(it) })
                 }
@@ -122,6 +123,22 @@ fun DevicesScreen(core: FazeCore, onBack: () -> Unit, onOpen: (String) -> Unit =
                 }
             }
         }
+    }
+}
+
+/** One set-up area that opens when tapped; only one is open at a time so the page stays calm. */
+@Composable
+private fun Tool(id: String, title: String, summary: String, open: String, set: (String) -> Unit, content: @Composable () -> Unit) {
+    val on = open == id
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Palette.Surface).border(1.dp, if (on) Palette.Line2 else Palette.Line, RoundedCornerShape(18.dp))) {
+        Row(Modifier.fillMaxWidth().clickable { set(if (on) "" else id) }.padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(summary, color = Palette.Muted, fontSize = 13.sp, maxLines = 2)
+            }
+            Text(if (on) "▴" else "▾", color = Palette.Dim, fontSize = 16.sp)
+        }
+        if (on) Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
 }
 
@@ -157,9 +174,9 @@ private fun DeviceCard(core: FazeCore, d: DeviceRow, onOpen: (String) -> Unit, o
                     onDragCancel = { drag = 0f },
                 ) { _, amount -> total += amount; drag = ThrowGesture.pull(total, size.width.toFloat()) }
             }
-            .clip(RoundedCornerShape(20.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(20.dp)).clickable(enabled = d.connected) { onOpen(d.id) }.padding(16.dp),
+            .clip(RoundedCornerShape(20.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(20.dp)).clickable(enabled = d.connected) { onOpen(d.id) }.padding(horizontal = 20.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(modifier = Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Bg).border(1.dp, Palette.Line, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
             Text(DevicePlatform.glyph(d.os), fontSize = 44.sp)
@@ -236,17 +253,21 @@ private fun Overview(core: FazeCore, rows: List<DeviceRow>) {
         Sharing("Models", core.settings.linkModels, "copy models between devices") { core.settings.linkModels = it },
     )
     val on = rows.count { it.connected }
+    var open by remember { mutableStateOf(false) }
     @Suppress("UNUSED_EXPRESSION") tick
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(22.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(22.dp)).padding(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(if (on > 0) Palette.Ok else Palette.Muted))
-            Text(connectedSummary(on, rows.size), color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.weight(1f)) {
+                Text(connectedSummary(on, rows.size), color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("What this phone shares with them", color = Palette.Muted, fontSize = 12.sp)
+            }
+            Text(if (open) "▴" else "▾", color = Palette.Dim, fontSize = 16.sp)
         }
-        Text("This phone is the hub. What it shares with every linked device:", color = Palette.Dim, fontSize = 12.sp)
-        for (s in items) {
+        if (open) for (s in items) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(s.label, color = Palette.Text, fontSize = 14.sp)
@@ -256,7 +277,7 @@ private fun Overview(core: FazeCore, rows: List<DeviceRow>) {
             }
         }
         val soundOn = SoundCapture.ready()
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (open) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Phone sound", color = Palette.Text, fontSize = 14.sp)
                 Text(if (soundOn) "allowed: a computer can play what this phone plays" else "not allowed (Settings > Devices > Allow phone sound)", color = Palette.Muted, fontSize = 11.sp)
@@ -264,7 +285,7 @@ private fun Overview(core: FazeCore, rows: List<DeviceRow>) {
             Text(if (soundOn) "On" else "Off", color = if (soundOn) Palette.Ok else Palette.Muted, fontSize = 12.sp)
         }
         val recent = core.activity.entries().filter { it.kind == "link" }.take(4)
-        if (recent.isNotEmpty()) {
+        if (open && recent.isNotEmpty()) {
             Text("RECENT", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 4.dp))
             for (e in recent) Text(e.text, color = Palette.Dim, fontSize = 12.sp, maxLines = 2)
         }
