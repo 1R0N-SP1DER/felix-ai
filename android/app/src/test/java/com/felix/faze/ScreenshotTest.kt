@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import java.io.File
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.util.concurrent.Executor
@@ -128,4 +130,29 @@ class ScreenshotTest {
     @Test fun remoteWithNoComputer() = shot("remote_no_pc") {
         RemoteView(null, null, "", "", remote(), {}, {})
     }
+
+    /** The real Devices page on a made-up core: one computer, one phone that paired with this one, one this phone paired with. */
+    private fun devicesPage(name: String, open: String?) {
+        val dir = File("build/screenshots"); dir.mkdirs()
+        System.setProperty("roborazzi.test.record", "true")
+        val core = FazeCore(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        core.linkPeers.add(LinkPeers.Peer("pc1", "Felix-PC", "s1"))
+        core.linkPeers.add(LinkPeers.Peer("ph1", "Redmi 10C", "s2", "android"))
+        core.linkRemotes.add(LinkRemotes.Remote("ph2", "Pixel 7", "s3", "192.168.1.20", 8765))
+        rule.setContent { DevicesScreen(core, {}, {}, {}) }
+        if (open != null) rule.onNodeWithText(open).performClick()
+        try {
+            rule.onRoot().captureRoboImage(File(dir, "$name.png").path)
+        } catch (e: Throwable) {
+            File(dir, "$name.txt").writeText(e.toString() + "\n" + e.stackTrace.take(25).joinToString("\n"))
+            throw e
+        }
+        assertTrue(File(dir, "$name.png").length() > 1000)
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    @Test fun devicesPageClosed() = devicesPage("devices_closed", null)
+
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    @Test fun devicesPagePairPhone() = devicesPage("devices_pair_phone", "Pair another phone")
 }
