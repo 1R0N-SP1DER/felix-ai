@@ -174,30 +174,34 @@ private fun DeviceCard(core: FazeCore, d: DeviceRow, onOpen: (String) -> Unit, o
                     onDragCancel = { drag = 0f },
                 ) { _, amount -> total += amount; drag = ThrowGesture.pull(total, size.width.toFloat()) }
             }
-            .clip(RoundedCornerShape(20.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(20.dp)).clickable(enabled = d.connected) { onOpen(d.id) }.padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .clip(RoundedCornerShape(20.dp)).background(Palette.Glass).border(1.dp, Palette.Line, RoundedCornerShape(20.dp)).clickable(enabled = d.connected) { onOpen(d.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(modifier = Modifier.size(84.dp).clip(RoundedCornerShape(24.dp)).background(Palette.Bg).border(1.dp, Palette.Line, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-            Text(DevicePlatform.glyph(d.os), fontSize = 44.sp)
-        }
-        Text(d.name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (d.connected) Palette.Ok else Palette.Muted))
-            Text(
-                (if (d.connected) "Connected" else "Offline") + (if (d.connected && d.connection.isNotEmpty()) " · " + d.connection else "") + " · " + DevicePlatform.label(d.os),
-                color = Palette.Dim, fontSize = 13.sp,
-            )
-        }
         val isPhone = core.isPhone(d.id)
-        if (d.connected && !isPhone) Text("Tap to open · drag sideways to show this phone here", color = Palette.Muted, fontSize = 12.sp)
-        if (d.connected && isPhone) Text("Tap to see and control this phone", color = Palette.Muted, fontSize = 12.sp)
-        if (core.linkRemotes.get(d.id) != null && !d.connected) DeviceChip("Connect") { core.connectPhone(d.id) }
-        if (note.isNotEmpty()) Text(note, color = Palette.Dim, fontSize = 12.5.sp, modifier = Modifier.padding(top = 6.dp))
-        Text(
-            if (confirm) "Tap again to remove" else "Remove", color = if (confirm) Palette.Bad else Palette.Muted, fontSize = 13.sp,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { if (confirm) onRemove() else confirm = true }.padding(horizontal = 12.dp, vertical = 6.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(modifier = Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Bg).border(1.dp, Palette.Line, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Text(DevicePlatform.glyph(d.os), fontSize = 30.sp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(d.name, color = Palette.Text, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (d.connected) Palette.Ok else Palette.Muted))
+                    Text(
+                        (if (d.connected) "Connected" else "Offline") + (if (d.connected && d.connection.isNotEmpty()) " · " + d.connection else "") + " · " + DevicePlatform.label(d.os),
+                        color = Palette.Dim, fontSize = 13.sp, maxLines = 1,
+                    )
+                }
+                if (d.connected) Text(if (isPhone) "Tap to see and control" else "Tap to open · drag sideways to show this phone here", color = Palette.Muted, fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (core.linkRemotes.get(d.id) != null && !d.connected) DeviceChip("Connect") { core.connectPhone(d.id) }
+                Text(
+                    if (confirm) "Tap again" else "Remove", color = if (confirm) Palette.Bad else Palette.Muted, fontSize = 13.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { if (confirm) onRemove() else confirm = true }.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = Palette.Dim, fontSize = 12.5.sp)
     }
 }
 
