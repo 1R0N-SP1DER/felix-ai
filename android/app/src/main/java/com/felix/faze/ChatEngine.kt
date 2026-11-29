@@ -104,8 +104,16 @@ class ChatEngine(
         speech.stop()
     }
 
-    private fun history(): List<Pair<String, String>> =
-        messages.filter { it.text.isNotEmpty() || it.attachments.any { a -> a.context.isNotBlank() } }.map { Pair(it.role, Attachment.forModel(it.text, it.attachments)) }.takeLast(MAX_HISTORY)
+    /**
+     * The line Faze said out loud when it opened ("No, it is not Google, it is Faze"). It is not in the message list, but the model must know it
+     * said it, or "yeah, you're right" has nothing to answer. Main thread; cleared with the chat.
+     */
+    var opening: String? = null
+
+    private fun history(): List<Pair<String, String>> {
+        val real = messages.filter { it.text.isNotEmpty() || it.attachments.any { a -> a.context.isNotBlank() } }.map { Pair(it.role, Attachment.forModel(it.text, it.attachments)) }
+        return withOpening(opening, real, MAX_HISTORY)
+    }
 
     private fun update(id: Long, change: (ChatMessage) -> ChatMessage) {
         val i = messages.indexOfFirst { it.id == id }
@@ -218,5 +226,12 @@ class ChatEngine(
     companion object {
         const val MAX_HISTORY = 20
         const val REVIEW_MIN = 80
+        const val WAKE_NOTE = "(I just woke you up by voice. Your opening line to me follows.)"
+
+        /** The spoken opening line as the first turns of the conversation: a note that the person woke Faze, then what Faze said. The newest turns are kept when there are too many. */
+        fun withOpening(opening: String?, history: List<Pair<String, String>>, max: Int): List<Pair<String, String>> {
+            if (opening.isNullOrBlank()) return history.takeLast(max)
+            return listOf(Pair("user", WAKE_NOTE), Pair("assistant", opening)) + history.takeLast(max - 2)
+        }
     }
 }
