@@ -250,7 +250,7 @@ private fun Overview(core: FazeCore, rows: List<DeviceRow>) {
         Sharing("Camera and microphone", core.settings.linkMedia, "use them as a webcam and mic") { core.settings.linkMedia = it },
         Sharing("Receive things", core.settings.linkReceive, "files, text and links into Downloads/Faze") { core.settings.linkReceive = it },
         Sharing("Clipboard", core.settings.linkClip, "copy on one, paste on the other") { core.settings.linkClip = it; core.syncBackground() },
-        Sharing("Models", core.settings.linkModels, "copy models between devices") { core.settings.linkModels = it },
+        Sharing("Models", core.settings.linkModels, "copy models between devices, and let them use this phone's offline model") { core.settings.linkModels = it },
     )
     val on = rows.count { it.connected }
     var open by remember { mutableStateOf(false) }

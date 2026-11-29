@@ -64,7 +64,7 @@ class FazeCore(private val app: Application) : EngineListener {
     }
 
     private fun serveRequest(msg: JSONObject): JSONObject? =
-        sync.handle(msg) ?: peerTasks.handle(msg) ?: screenShare.handle(msg) ?: phoneFiles.handle(msg) ?: phoneModels.handle(msg) ?: phoneMedia.handle(msg) ?: phoneInbox.handle(msg) ?: phoneClip.handle(msg) ?: phoneVideo.handle(msg) ?: pcFrames.handle(msg) ?: screenStream.handle(msg)
+        sync.handle(msg) ?: phoneLlm.handle(msg) ?: peerTasks.handle(msg) ?: screenShare.handle(msg) ?: phoneFiles.handle(msg) ?: phoneModels.handle(msg) ?: phoneMedia.handle(msg) ?: phoneInbox.handle(msg) ?: phoneClip.handle(msg) ?: phoneVideo.handle(msg) ?: pcFrames.handle(msg) ?: screenStream.handle(msg)
 
     fun setLink(on: Boolean) {
         settings.linkOn = on
@@ -245,7 +245,7 @@ class FazeCore(private val app: Application) : EngineListener {
             task, Online.available(app), keys, { limits.isResting(it) }, { settings.modelFor(it) },
             AutoMode.offlineFor(Task.CASUAL, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel),
             AutoMode.offlineFor(task.let { if (it == Task.CASUAL) Task.DEEP else it }, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel),
-            pc = pcIds().isNotEmpty(),
+            pc = pcIds().isNotEmpty() || phoneIds().isNotEmpty(),
         )
         val ordered = plan.sortedBy { it.provider == avoid } // after a thumbs down, retry starts with a different model (stable: the rest keep their order)
         activity.add("auto", "${task.name.lowercase()} request: ${ordered.take(3).joinToString(", ") { it.provider }}")
@@ -499,6 +499,36 @@ class FazeCore(private val app: Application) : EngineListener {
         override fun stop() { try { if (rootNow) rootServer.stop() else termuxServer.stop() } catch (_: Exception) { } }
     }
 
+    /** This phone's own offline model, also what other devices use when they borrow it. */
+    private val offlineChat: ChatApi by lazy {
+        OfflineChat(
+            RemoteClient(transport, LocalLlama.BASE, { "local" }, "Offline", 400, JSONObject().put("chat_template_kwargs", JSONObject().put("enable_thinking", false))),
+            localServer, { settings.offlineModel }, { text -> main.post { status = text } },
+        )
+    }
+
+    /** Another device borrowing this phone's offline model. */
+    private val phoneLlm = PhoneLlmHost({ settings.linkModels }) { messages, deep ->
+        val scanned = modelLists["offline"].orEmpty().map { it.id }
+        val model = AutoMode.offlineFor(if (deep) Task.DEEP else Task.CASUAL, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel)
+        offlineChat.chat(model, messages, null, {}, { false }).content
+    }
+
+    /** Phones connected to this one, whichever side started the connection. Their offline models can answer for this phone. */
+    private fun phoneIds(): List<String> = (link.connected().filter { isPhone(it) } + linkClient.connected()).distinct()
+
+    /** A computer's model if one is connected, otherwise the first phone that can answer with its offline model. */
+    private fun helperAsk(msg: JSONObject, ms: Long, cancelled: () -> Boolean): JSONObject {
+        pcIds().firstOrNull()?.let { return link.ask(it, msg, ms, cancelled) }
+        var last: JSONObject? = null
+        for (id in phoneIds()) {
+            val r = if (linkRemotes.get(id) != null) linkClient.ask(id, msg, ms, cancelled) else link.ask(id, msg, ms, cancelled)
+            if (r.optString("t") != "error") return r
+            last = r
+        }
+        return last ?: JSONObject().put("t", "error").put("message", "no device is connected")
+    }
+
     init {
         clipboard.addPrimaryClipChangedListener { shareClipboard() }
         syncBackground()
@@ -507,12 +537,9 @@ class FazeCore(private val app: Application) : EngineListener {
             mapOf(
                 "groq" to RemoteClient(transport, Groq.BASE, { settings.groqKey }, "Groq"),
                 "gemini" to GeminiClient(transport, { settings.geminiKey }, { settings.thinkLevel }),
-                "offline" to OfflineChat(
-                    RemoteClient(transport, LocalLlama.BASE, { "local" }, "Offline", 400, JSONObject().put("chat_template_kwargs", JSONObject().put("enable_thinking", false))),
-                    localServer, { settings.offlineModel }, { text -> main.post { status = text } },
-                ),
+                "offline" to offlineChat,
                 *OpenAiProviders.all.values.map { info -> info.id to (RemoteClient(transport, info.base, { settings.compatKey(info.id) }, info.label) as ChatApi) }.toTypedArray(),
-                "pc" to PcChat({ msg, ms, cancelled -> link.ask(pcIds().first(), msg, ms, cancelled) }),
+                "pc" to PcChat({ msg, ms, cancelled -> helperAsk(msg, ms, cancelled) }),
                 "openrouter" to OpenRouterChat(
                     RemoteClient(transport, OpenRouter.BASE, { settings.openrouterKey }, "OpenRouter"),
                     { transport.get("${OpenRouter.BASE}/models", emptyMap(), 15000).body },
