@@ -240,7 +240,7 @@ class FazeCore(private val app: Application) : EngineListener {
         val text = AutoMode.lastUserText(messages)
         val task = AutoMode.kindOf(text, Effort.norm(settings.effortLevel))
         val scanned = modelLists["offline"].orEmpty().map { it.id }
-        val keys = listOf("groq", "gemini", "openrouter", "nvidia").filter { settings.hasKey(it) }.toSet()
+        val keys = listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()
         val plan = AutoMode.plan(
             task, Online.available(app), keys, { limits.isResting(it) }, { settings.modelFor(it) },
             AutoMode.offlineFor(Task.CASUAL, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel),
@@ -546,7 +546,7 @@ class FazeCore(private val app: Application) : EngineListener {
                     { settings.openrouterModel = it },
                 ),
             ),
-            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
+            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
             { text -> main.post { status = text } },
             planFor = { messages -> if (settings.provider == "auto") autoPlan(messages) else null },
             onUsed = { p -> answeredBy = p },

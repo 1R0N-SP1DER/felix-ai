@@ -19,6 +19,11 @@ object AppStore {
         "uber" to "com.ubercab", "bolt" to "ee.mtakso.client", "paystack" to "co.paystack.android", "shazam" to "com.shazam.android", "truecaller" to "com.truecaller",
     )
 
+    private val schemes = listOf("https://", "http://", "tel:", "sms:", "smsto:", "mailto:", "geo:")
+
+    /** Links open_url may open. Opening a dialer, message or mail draft never sends or calls by itself. */
+    fun openable(url: String): Boolean = schemes.any { url.trim().startsWith(it, ignoreCase = true) }
+
     fun isPackage(s: String): Boolean = package_.matches(s.trim())
 
     /** The Play page for an app name or package id. A name that is not known opens Play's own search, which is the slower way. */

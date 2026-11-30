@@ -110,8 +110,8 @@ class Tools(
         out.put(tool("vibrate", "Call this whenever the user asks to vibrate the phone or get attention physically. No arguments."))
         out.put(tool("search_web", "Call this for current, real-world information like news or live facts. Performs a web search. Never answer from memory.",
             Param("query", "string", "what to search for")))
-        out.put(tool("open_url", "Call this when the user asks to open a link or website. Opens the http(s) link on the device.",
-            Param("url", "string", "the full link, starting with https://")))
+        out.put(tool("open_url", "Call this when the user asks to open a link or website. Opens a link on the device: https:// pages (also app pages, such as a Google Play or Google Maps link), tel:+234... (opens the dialer), sms:+234... (opens a message), mailto:a@b.com (opens a new email) and geo:0,0?q=place (opens maps).",
+            Param("url", "string", "the full link, such as https://example.com or tel:+2348012345678")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -202,7 +202,7 @@ class Tools(
                 }
                 "open_url" -> {
                     val url = args.optString("url", "").trim()
-                    if (!url.startsWith("https://") && !url.startsWith("http://")) fail("the link must start with https:// or http://")
+                    if (!AppStore.openable(url)) fail("the link must start with https://, http://, tel:, sms:, mailto: or geo:")
                     else ok(device.openUrl(url))
                 }
                 "open_app" -> {

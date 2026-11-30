@@ -6,6 +6,7 @@ object OpenAiProviders {
 
     val all = linkedMapOf(
         "nvidia" to Info("nvidia", "NVIDIA", "https://integrate.api.nvidia.com/v1", "meta/llama-3.3-70b-instruct"),
+        "mistral" to Info("mistral", "Mistral", "https://api.mistral.ai/v1", "mistral-small-latest"),
     )
 
     fun has(id: String): Boolean = id in all
