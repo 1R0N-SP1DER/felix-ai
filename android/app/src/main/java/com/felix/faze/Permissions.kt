@@ -20,6 +20,7 @@ object PermissionPolicy {
         "search_web" to Tier.SAFE,
         "open_url" to Tier.SAFE,
         "open_app" to Tier.SAFE,
+        "install_app" to Tier.SAFE,
         "list_apps" to Tier.SAFE,
         "read_screen" to Tier.CONFIRM,
         "look_at_screen" to Tier.CONFIRM,
