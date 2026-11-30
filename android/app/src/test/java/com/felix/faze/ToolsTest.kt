@@ -3,6 +3,7 @@ package com.felix.faze
 import java.io.IOException
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -212,5 +213,10 @@ class ToolsTest {
         transport.onPost = { _, _ -> HttpResult(200, emptyMap(), "{\"answer\": \"Just this.\", \"results\": []}") }
         assertTrue(run("search_web", "{\"query\": \"q\"}").text.contains("Summary: Just this."))
         if (transport.calls.isEmpty()) fail("no request was made")
+    }
+
+    @Test
+    fun everyToolTheModelIsOfferedHasAPermissionTier() {
+        for (name in tools.names()) assertNotEquals("$name has no tier, so it would be blocked", Tier.BLOCK, PermissionPolicy.tier(name))
     }
 }
