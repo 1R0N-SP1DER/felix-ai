@@ -138,7 +138,7 @@ class ChatEngine(
         val steps = ArrayList<String>()
         val effort = config.effort()
         Effort.active = Effort.norm(effort)
-        val system = Persona.system(config.userName()) + config.memoryBlock() + Persona.toolNote(agent.toolNames()) + Effort.directive(effort) + ResponseLength.directive(config.lengthSetting())
+        val system = Persona.system(config.userName(), written = true) + config.memoryBlock() + Persona.toolNote(agent.toolNames()) + Persona.INITIATIVE + Persona.ROUTE + Effort.directive(effort) + ResponseLength.directive(config.lengthSetting())
         ReplyLimit.tokens = ResponseLength.tokens(config.lengthSetting())
         val reviewing = Effort.reviews(effort)
         val seen = ArrayList<Source>()

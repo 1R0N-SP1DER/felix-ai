@@ -240,7 +240,7 @@ class FazeCore(private val app: Application) : EngineListener {
         val text = AutoMode.lastUserText(messages)
         val task = AutoMode.kindOf(text, Effort.norm(settings.effortLevel))
         val scanned = modelLists["offline"].orEmpty().map { it.id }
-        val keys = listOf("groq", "gemini", "openrouter", "nvidia").filter { settings.hasKey(it) }.toSet()
+        val keys = listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()
         val plan = AutoMode.plan(
             task, Online.available(app), keys, { limits.isResting(it) }, { settings.modelFor(it) },
             AutoMode.offlineFor(Task.CASUAL, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel),
@@ -327,7 +327,7 @@ class FazeCore(private val app: Application) : EngineListener {
     }
     /** A screenshot the way the control mode says: root screencap or the accessibility screenshot. */
     private fun screenJpeg(): ByteArray = if (rootNow) AndroidScreenCapture().jpeg() else a11yShot.jpeg()
-    private val hands: Hands = ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }
+    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, TapMarker(app))
     private val screenShare = ScreenShare(
         { screenJpeg() }, hands,
         { app.resources.displayMetrics.let { it.widthPixels to it.heightPixels } },
@@ -546,7 +546,7 @@ class FazeCore(private val app: Application) : EngineListener {
                     { settings.openrouterModel = it },
                 ),
             ),
-            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
+            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
             { text -> main.post { status = text } },
             planFor = { messages -> if (settings.provider == "auto") autoPlan(messages) else null },
             onUsed = { p -> answeredBy = p },
