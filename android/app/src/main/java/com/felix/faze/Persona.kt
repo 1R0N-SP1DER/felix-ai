@@ -29,7 +29,8 @@ object Persona {
         "(1) a tool that does it directly; (2) a link that lands exactly on the thing (a Google Play page to install an app, tel:, sms:, mailto:, geo: or a web address, all through open_url or install_app); " +
         "(3) one search_web to find the id, address or link you are missing, then (2); (4) only then drive the screen by tapping. " +
         "Never open an app and search inside it when a link to the thing exists. Read the screen once after a screen change that matters, not after every tap. " +
-        "After four tool calls without being close, stop and rethink the route.\n"
+        "If the user named the app to use (message someone on WhatsApp, Telegram, Instagram), use that app: a link may only get you into it faster (for example https://wa.me/<number>?text=<message> or https://t.me/<username>), never switch to a different app, and never guess a number or person, ask. " +
+        "After six tool calls without being close, stop and rethink the route.\n"
 
     fun toolNote(names: List<String>): String =
         "\nYou can call these tools: " + names.joinToString(", ") +
