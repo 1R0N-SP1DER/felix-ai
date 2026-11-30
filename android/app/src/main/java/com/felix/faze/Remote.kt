@@ -56,9 +56,9 @@ fun classify(status: Int, body: String, headers: Map<String, String>): RemoteErr
         // not JSON: keep the raw text
     }
     message = message.replace(Regex("\\s+"), " ").trim().take(200)
-    val restricted = Regex("only available|not available|restricted|agentic|access to (this |the )?model|not allowed", RegexOption.IGNORE_CASE)
+    val restricted = Regex("only available|not available|restricted|agentic|access to (this |the )?model|not allowed|subscription|tier|upgrade|paid|billing", RegexOption.IGNORE_CASE)
     return when {
-        status == 403 && restricted.containsMatchIn(message) -> RemoteError("model", "this model is not usable with this key ($status): $message")
+        status == 402 || (status == 403 && restricted.containsMatchIn(message)) -> RemoteError("model", "this model is not usable with this key ($status): $message")
         status == 401 || status == 403 -> RemoteError("auth", "the key was refused ($status): $message")
         status == 429 -> RemoteError("rate_limit", "rate limited: $message", parseRetryAfter(headers))
         status == 404 || (status == 400 && Regex("model", RegexOption.IGNORE_CASE).containsMatchIn(message) &&

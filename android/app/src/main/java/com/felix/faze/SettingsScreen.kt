@@ -362,6 +362,10 @@ private fun AgentTab(core: FazeCore) {
             }
         }
     }
+    SettingsCard("Working window") {
+        var floatWork by remember { mutableStateOf(core.settings.floatWork) }
+        SettingRow("Show while it works in another app", "A small card shows what Faze is doing, with Stop. Tap it to come back. Needs Display over other apps", last = true) { FazeSwitch(floatWork, { floatWork = it; core.settings.floatWork = it; core.refreshWork() }) }
+    }
     SettingsCard("Fast routes") {
         var fast by remember { mutableStateOf(core.settings.fastRoutes) }
         var needle by remember { mutableStateOf(core.settings.needleOn) }
