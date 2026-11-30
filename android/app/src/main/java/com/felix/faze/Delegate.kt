@@ -27,6 +27,9 @@ object DelegatePlan {
     private val research = listOf("mistral", "gemini", "openrouter", "groq", "nvidia")
     private val quick = listOf("groq", "mistral", "gemini", "openrouter", "nvidia")
 
+    /** Planning wants the smartest model with a daily allowance big enough to plan every task. */
+    private val think = listOf("groq", "gemini", "mistral", "nvidia", "openrouter")
+
     /** The job list from the model's text: one per line, list marks and numbering dropped, at most [MAX_JOBS]. */
     fun split(tasks: String): List<String> =
         tasks.lines().map { it.trim().replace(Regex("^([-*•]|\\d+[.)])\\s+"), "").trim() }.filter { it.isNotEmpty() }.take(MAX_JOBS)
@@ -36,7 +39,7 @@ object DelegatePlan {
      * so jobs running together land on different providers and do not all spend one provider's per-minute limit.
      */
     fun order(kind: String, keys: Set<String>, resting: (String) -> Boolean, model: (String) -> String, slot: Int): List<Attempt> {
-        val usable = (if (kind.trim().lowercase() == "quick") quick else research).filter { it in keys }
+        val usable = (when (kind.trim().lowercase()) { "quick" -> quick; "think" -> think; else -> research }).filter { it in keys }
         val ready = usable.filter { !resting(it) }
         val tired = usable.filter { resting(it) }
         if (usable.isEmpty()) return emptyList()
@@ -80,7 +83,24 @@ class Delegates(
         return jobs.indices.joinToString("\n\n") { i -> "Helper ${i + 1} (${jobs[i].take(80)}):\n" + (out[i] ?: "(no answer: timed out)") }
     }
 
+    /**
+     * A second opinion on the route, asked before a task of several steps. It returns numbered steps that name real tools,
+     * so the main model follows a short plan instead of finding its way by tapping.
+     */
+    fun planRoute(goal: String, toolNames: List<String>): String {
+        if (goal.isBlank()) throw ToolFailure("say what the goal is")
+        val attempts = plan("think", 0)
+        if (attempts.isEmpty()) throw ToolFailure("no planner model has a key (add Groq, Gemini or Mistral in Settings)")
+        log("planner on ${attempts.first().provider}: ${goal.take(80)}")
+        val system = PLANNER + "\nTools the assistant has: " + toolNames.joinToString(", ") + "\n" + Persona.ROUTE
+        return Agent(chat(attempts), helperTools, maxRounds = 2)
+            .run(attempts.first().model, system, listOf("user" to goal), AgentEvents({}, {}, { _, _ -> }), { false }).trim()
+    }
+
     companion object {
+        const val PLANNER = "You plan routes for a phone assistant. Given the goal and the tools it has, reply with the shortest numbered plan, at most 6 steps, " +
+            "naming the exact tool and its argument for each step. Prefer a tool, then an exact link, then one search_web for a missing id or link, and only then screen taps. " +
+            "If a step needs the person (a password, a choice, an unknown number), write ASK and what to ask. Plan the task, do not do it. No preamble."
         const val TIMEOUT_MS = 60_000L
         const val SYSTEM = "You are a helper doing one job for another assistant, which will use your answer. Use search_web when the job needs current facts. " +
             "Reply with the findings only: concrete, concise, naming the sources or models you rely on. No greetings, no questions back."

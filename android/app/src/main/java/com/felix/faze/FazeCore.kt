@@ -341,7 +341,11 @@ class FazeCore(private val app: Application) : EngineListener {
     }
     /** A screenshot the way the control mode says: root screencap or the accessibility screenshot. */
     private fun screenJpeg(): ByteArray = if (rootNow) AndroidScreenCapture().jpeg() else a11yShot.jpeg()
-    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, TapMarker(app))
+    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, PickMarks(
+        SystemTaps(TouchCursor({ cmd -> Su.run(cmd, 8000) }, { android.os.SystemClock.uptimeMillis() }, { ms, job -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Thread { job() }.start() }, ms) })),
+        TapMarker(app),
+        { ControlMode.useRoot(settings.controlMode) { rootCheck.available() } },
+    ))
     private val screenShare = ScreenShare(
         { screenJpeg() }, hands,
         { app.resources.displayMetrics.let { it.widthPixels to it.heightPixels } },
@@ -575,7 +579,7 @@ class FazeCore(private val app: Application) : EngineListener {
         )
         rawTools = Tools(AndroidDevice(app), transport, settings, memory, userTools, ScreenEyes(RemoteClient(transport, Groq.BASE, { settings.groqKey }, "Groq", 700), { settings.visionModel }, { screenJpeg() }), hands, scheduler, AndroidSwitches(), liveControl,
             GeminiImages(transport, { settings.geminiKey }, { settings.imageModel }, java.io.File(app.filesDir, "images"), imageShelf),
-            WebImages(transport, { settings.tavily }, imageShelf), computers, { kind, tasks -> delegates.run(kind, tasks) })
+            WebImages(transport, { settings.tavily }, imageShelf), computers, { kind, tasks -> delegates.run(kind, tasks) }, { goal -> delegates.planRoute(goal, rawTools.names()) })
         gate = GatedTools(rawTools, broker, extraTier = { name -> if (userTools.has(name)) Tier.SAFE else null }, approvalMode = { settings.approvalMode }, phoneControl = { settings.phoneControl }, locked = { settings.limitWhenLocked && LockOverlayActivity.isLocked(app) })
         gate.logger = { line -> activity.add("tool", line) }
         val tools: ToolRunner = gate

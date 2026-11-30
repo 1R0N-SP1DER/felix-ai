@@ -92,7 +92,7 @@ class ModelFiller(
     }
 
     companion object {
-        const val DEFAULT_MODEL = "llama-3.1-8b-instant"
+        const val DEFAULT_MODEL = "openai/gpt-oss-20b"
         const val SYSTEM = "You are the voice of a phone assistant. The user just made a request and the real answer will take a few seconds. " +
             "Say ONE short, natural, friendly spoken phrase (3 to 8 words) that covers the pause: looking something up, getting started on a task, or thinking. " +
             "Match the request. Do not answer it, do not ask a question, no emojis. Output only the phrase."

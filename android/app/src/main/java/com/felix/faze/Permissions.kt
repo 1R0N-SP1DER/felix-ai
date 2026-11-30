@@ -22,6 +22,7 @@ object PermissionPolicy {
         "open_app" to Tier.SAFE,
         "install_app" to Tier.SAFE,
         "delegate" to Tier.SAFE,
+        "plan_route" to Tier.SAFE,
         "list_apps" to Tier.SAFE,
         "read_screen" to Tier.CONFIRM,
         "look_at_screen" to Tier.CONFIRM,

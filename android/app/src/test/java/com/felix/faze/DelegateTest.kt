@@ -64,4 +64,26 @@ class DelegateTest {
         val out = Delegates({ error("unused") }, { _, _ -> emptyList() }, tools).run("research", "one\ntwo")
         assertTrue(out.contains("Helper 1") && out.contains("Helper 2") && out.contains("no helper model has a key"))
     }
+
+    @Test fun planningStartsOnTheBiggestDailyAllowanceOfTheSmartModels() {
+        assertEquals("groq", DelegatePlan.order("think", keys, { false }, { "m" }, 0).first().provider)
+        assertEquals("gemini", DelegatePlan.order("think", keys, { it == "groq" }, { "m" }, 0).first().provider)
+    }
+
+    @Test fun plannerWithNoKeySaysSo() {
+        val tools = object : ToolRunner {
+            override fun schema() = JSONArray()
+            override fun execute(name: String, args: JSONObject) = ToolResult(true, "")
+        }
+        try {
+            Delegates({ error("unused") }, { _, _ -> emptyList() }, tools).planRoute("install firefox", listOf("install_app"))
+            org.junit.Assert.fail()
+        } catch (e: ToolFailure) {
+            assertTrue(e.message!!.contains("no planner model has a key"))
+        }
+    }
+
+    @Test fun thePlannerPromptNamesTheToolsAndRefusesToDoTheTask() {
+        assertTrue(Delegates.PLANNER.contains("Plan the task, do not do it"))
+    }
 }

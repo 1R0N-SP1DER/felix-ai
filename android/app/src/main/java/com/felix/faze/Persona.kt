@@ -31,6 +31,7 @@ object Persona {
         "(3) one search_web to find the id, address or link you are missing, then (2); (4) only then drive the screen by tapping. " +
         "Never open an app and search inside it when a link to the thing exists. Read the screen once after a screen change that matters, not after every tap. " +
         "If the user named the app to use (message someone on WhatsApp, Telegram, Instagram), use that app: a link may only get you into it faster (for example https://wa.me/<number>?text=<message> or https://t.me/<username>), never switch to a different app, and never guess a number or person, ask. " +
+        "For a task of more than two steps on the phone, call plan_route first and follow its plan. " +
         "After six tool calls without being close, stop and rethink the route.\n"
 
     fun toolNote(names: List<String>): String =
