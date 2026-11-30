@@ -74,6 +74,7 @@ class Tools(
     private val images: ImageMaker? = null,
     private val finder: ImageFinder? = null,
     private val computers: Computers? = null,
+    private val delegate: ((String, String) -> String)? = null,
 ) : ToolRunner {
 
     private fun tool(name: String, description: String, vararg params: Param): JSONObject {
@@ -116,6 +117,8 @@ class Tools(
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
             Param("app", "string", "the package id (best) or the app's name")))
+        if (delegate != null) out.put(tool("delegate", "Hand side jobs to helper models that work at the same time while you wait (each can search the web). Use it when a question has several independent parts: compare options, look several things up, read or summarise long material. One self-contained job per line, up to 4. Their answers come back together and you write the final answer.",
+            Param("tasks", "string", "one self-contained job per line"), Param("kind", "string", "research (default, web lookups) or quick (short answers)")))
         out.put(tool("list_apps", "Call this to see which apps are installed on the phone, optionally filtered by name. Use it when open_app cannot find an app.",
             Param("search", "string", "part of an app's name to filter by, or a single space for every app")))
         out.put(tool("get_weather", "Call this for the current weather or today's temperature, rain chance and conditions in a place. Fast and reliable; prefer it over search_web for weather. Pass an empty city for the user's default place.",
@@ -215,6 +218,7 @@ class Tools(
                     val said = device.openUrl(url)
                     ok(if (AppStore.direct(app)) "$said This is the app's own Play page: read_screen, then tap Install." else "$said That is Play's search for '$app', not the app's page: read_screen and open the right result, or find the package id with search_web and call install_app again.")
                 }
+                "delegate" -> delegate?.let { ok(it(args.optString("kind", "research"), args.optString("tasks", ""))) } ?: fail("helpers are not available")
                 "list_apps" -> ok(device.listApps(args.optString("search", "")))
                 "read_screen" -> ok(device.readScreen())
                 "find_images" -> finder?.let { ok(it.find(args.optString("query", ""), if (args.has("count")) args.optInt("count", 3) else 3)) } ?: fail("finding pictures is not available")
