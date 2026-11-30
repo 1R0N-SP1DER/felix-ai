@@ -239,6 +239,11 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("think_level").ifEmpty { "auto" }
         set(value) = put("think_level", value)
 
+    /** A small floating card shows what Faze is doing while another app is on screen and a response is still running. */
+    var floatWork: Boolean
+        get() = prefs.getBoolean("float_work", true)
+        set(value) = prefs.edit().putBoolean("float_work", value).apply()
+
     var motion: Boolean
         get() = prefs.getBoolean("motion", true)
         set(value) = prefs.edit().putBoolean("motion", value).apply()

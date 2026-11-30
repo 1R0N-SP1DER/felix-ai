@@ -437,6 +437,18 @@ class FazeCore(private val app: Application) : EngineListener {
 
     /** Whether the app is on screen. When it is not and a conversation is going, the floating bubble shows. */
     @Volatile var appVisible = true
+        set(value) { field = value; refreshWork() }
+
+    /** The floating card that shows what Faze is doing while a response runs and another app is on screen. */
+    private val workWindow by lazy {
+        WorkWindow(app, { WorkText.line(messages.lastOrNull { it.role == "assistant" }?.steps?.lastOrNull()) }, { main.post { stop() } })
+    }
+
+    /** Shows or hides the working card: only while a response runs, the app is not on screen, and the setting is on. */
+    fun refreshWork() {
+        val show = busy && !appVisible && !overlayUp && settings.floatWork
+        if (show) workWindow.show() else workWindow.hide()
+    }
     @Volatile private var serviceUp = false
 
     /** Lets the model end live mode or voice chat itself, after its goodbye has been spoken. */
@@ -627,6 +639,7 @@ class FazeCore(private val app: Application) : EngineListener {
 
     override fun onBusy(busy: Boolean) {
         this.busy = busy
+        refreshWork()
         if (!busy) save()
     }
 
