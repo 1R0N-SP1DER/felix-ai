@@ -27,6 +27,6 @@ object Persona {
     fun toolNote(names: List<String>): String =
         "\nYou can call these tools: " + names.joinToString(", ") +
             ". Call a tool when the user asks for something it does. For anything current or changeable (what is best, newest or cheapest, prices, versions, news, " +
-            "whether something still exists or works), call search_web before answering and do not rely on memory. If a tool fails, do not retry it: " +
+            "whether something still exists or works), call search_web before answering and do not rely on memory. Take the shortest reliable route: use a direct tool or link (install_app, open_url) before tapping through screens, and read the screen once to confirm, not after every step. If a tool fails, do not retry it: " +
             "answer from your own knowledge and say you could not check. Never invent tool results.\n"
 }

@@ -114,6 +114,8 @@ class Tools(
             Param("url", "string", "the full link, starting with https://")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
+        out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
+            Param("app", "string", "the package id (best) or the app's name")))
         out.put(tool("list_apps", "Call this to see which apps are installed on the phone, optionally filtered by name. Use it when open_app cannot find an app.",
             Param("search", "string", "part of an app's name to filter by, or a single space for every app")))
         out.put(tool("get_weather", "Call this for the current weather or today's temperature, rain chance and conditions in a place. Fast and reliable; prefer it over search_web for weather. Pass an empty city for the user's default place.",
@@ -206,6 +208,12 @@ class Tools(
                 "open_app" -> {
                     val app = args.optString("app", "").trim()
                     if (app.isEmpty()) fail("which app?") else ok(device.openApp(app))
+                }
+                "install_app" -> {
+                    val app = args.optString("app", "").trim()
+                    val url = AppStore.link(app)
+                    val said = device.openUrl(url)
+                    ok(if (AppStore.direct(app)) "$said This is the app's own Play page: read_screen, then tap Install." else "$said That is Play's search for '$app', not the app's page: read_screen and open the right result, or find the package id with search_web and call install_app again.")
                 }
                 "list_apps" -> ok(device.listApps(args.optString("search", "")))
                 "read_screen" -> ok(device.readScreen())

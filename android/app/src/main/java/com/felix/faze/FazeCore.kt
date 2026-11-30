@@ -327,7 +327,7 @@ class FazeCore(private val app: Application) : EngineListener {
     }
     /** A screenshot the way the control mode says: root screencap or the accessibility screenshot. */
     private fun screenJpeg(): ByteArray = if (rootNow) AndroidScreenCapture().jpeg() else a11yShot.jpeg()
-    private val hands: Hands = ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }
+    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, TapMarker(app))
     private val screenShare = ScreenShare(
         { screenJpeg() }, hands,
         { app.resources.displayMetrics.let { it.widthPixels to it.heightPixels } },
