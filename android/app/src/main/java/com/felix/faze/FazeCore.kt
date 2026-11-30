@@ -278,6 +278,20 @@ class FazeCore(private val app: Application) : EngineListener {
         deviceSpeaker.setVoiceName(name)
     }
     private lateinit var rawTools: Tools
+    private var providerChats: Map<String, ChatApi> = emptyMap()
+
+    /** Helper models for the delegate tool: they share the providers, keys and allowances of the main chat. */
+    private val delegates: Delegates by lazy {
+        Delegates(
+            { attempts -> ResilientChat(providerChats, { attempts }, {}, retries = 0, onLimit = { p, e -> limits.note(p, e) }) },
+            { kind, slot ->
+                val keys = listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()
+                DelegatePlan.order(kind, keys, { limits.isResting(it) }, { settings.modelFor(it) }, slot)
+            },
+            rawTools,
+            { line -> activity.add("delegate", line) },
+        )
+    }
     val scheduler = AndroidScheduler(app, ScheduleStore(File(app.filesDir, "schedule.json")))
     private val scheduleRunner = ScheduleRunner(app, this, scheduler)
     fun runDueTasks(done: () -> Unit = {}) = main.post { scheduleRunner.runDue(done) }
@@ -327,7 +341,11 @@ class FazeCore(private val app: Application) : EngineListener {
     }
     /** A screenshot the way the control mode says: root screencap or the accessibility screenshot. */
     private fun screenJpeg(): ByteArray = if (rootNow) AndroidScreenCapture().jpeg() else a11yShot.jpeg()
-    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, TapMarker(app))
+    private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, PickMarks(
+        SystemTaps(TouchCursor({ cmd -> Su.run(cmd, 8000) }, { android.os.SystemClock.uptimeMillis() }, { ms, job -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Thread { job() }.start() }, ms) })),
+        TapMarker(app),
+        { ControlMode.useRoot(settings.controlMode) { rootCheck.available() } },
+    ))
     private val screenShare = ScreenShare(
         { screenJpeg() }, hands,
         { app.resources.displayMetrics.let { it.widthPixels to it.heightPixels } },
@@ -533,8 +551,7 @@ class FazeCore(private val app: Application) : EngineListener {
         clipboard.addPrimaryClipChangedListener { shareClipboard() }
         syncBackground()
         if (settings.linkOn) Thread { try { link.start() } catch (e: Exception) { /* the port may be taken */ } }.start()
-        val client = ResilientChat(
-            mapOf(
+        providerChats = mapOf(
                 "groq" to RemoteClient(transport, Groq.BASE, { settings.groqKey }, "Groq"),
                 "gemini" to GeminiClient(transport, { settings.geminiKey }, { settings.thinkLevel }),
                 "offline" to offlineChat,
@@ -545,7 +562,9 @@ class FazeCore(private val app: Application) : EngineListener {
                     { transport.get("${OpenRouter.BASE}/models", emptyMap(), 15000).body },
                     { settings.openrouterModel = it },
                 ),
-            ),
+        )
+        val client = ResilientChat(
+            providerChats,
             { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia", "mistral").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
             { text -> main.post { status = text } },
             planFor = { messages -> if (settings.provider == "auto") autoPlan(messages) else null },
@@ -560,7 +579,7 @@ class FazeCore(private val app: Application) : EngineListener {
         )
         rawTools = Tools(AndroidDevice(app), transport, settings, memory, userTools, ScreenEyes(RemoteClient(transport, Groq.BASE, { settings.groqKey }, "Groq", 700), { settings.visionModel }, { screenJpeg() }), hands, scheduler, AndroidSwitches(), liveControl,
             GeminiImages(transport, { settings.geminiKey }, { settings.imageModel }, java.io.File(app.filesDir, "images"), imageShelf),
-            WebImages(transport, { settings.tavily }, imageShelf), computers)
+            WebImages(transport, { settings.tavily }, imageShelf), computers, { kind, tasks -> delegates.run(kind, tasks) }, { goal -> delegates.planRoute(goal, rawTools.names()) })
         gate = GatedTools(rawTools, broker, extraTier = { name -> if (userTools.has(name)) Tier.SAFE else null }, approvalMode = { settings.approvalMode }, phoneControl = { settings.phoneControl }, locked = { settings.limitWhenLocked && LockOverlayActivity.isLocked(app) })
         gate.logger = { line -> activity.add("tool", line) }
         val tools: ToolRunner = gate

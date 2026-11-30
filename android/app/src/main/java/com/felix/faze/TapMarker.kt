@@ -28,7 +28,7 @@ class MarkedHands(private val inner: Hands, private val marks: Marks) : Hands {
 }
 
 /**
- * A see-through, untouchable layer over every app that draws a ring where a tap lands and an arrow along a swipe, then fades.
+ * A see-through, untouchable layer over every app that draws a blue disc inside a ring where a tap lands and a trail of them along a swipe, then fades.
  * Needs the "display over other apps" permission (the same one the bubble uses); without it nothing is drawn and nothing breaks.
  */
 class TapMarker(context: Context) : Marks {
@@ -85,9 +85,18 @@ class TapMarker(context: Context) : Marks {
     private inner class MarkLayer(context: Context, private val empty: () -> Unit) : View(context) {
         private val marks = ArrayList<Mark>()
         private val density = context.resources.displayMetrics.density
-        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f * density; color = Color.WHITE }
-        private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = Color.parseColor("#E53935") }
-        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4f * density; strokeCap = Paint.Cap.ROUND; color = Color.parseColor("#E53935") }
+        private val blue = Color.parseColor("#2196F3")
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 3f * density; color = blue }
+        private val disc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = blue }
+
+        /** A soft blue disc inside a ring, the look of Android's own "Show taps". */
+        private fun circle(canvas: Canvas, x: Float, y: Float, scale: Float, alpha: Float) {
+            val r = 22f * density * scale
+            disc.alpha = (alpha * 110).toInt()
+            ring.alpha = (alpha * 255).toInt()
+            canvas.drawCircle(x, y, r, disc)
+            canvas.drawCircle(x, y, r, ring)
+        }
 
         fun add(m: Mark) { marks.add(m); invalidate() }
 
@@ -97,23 +106,78 @@ class TapMarker(context: Context) : Marks {
             if (marks.isEmpty()) { post { empty() }; return }
             for (m in marks) {
                 val f = ((t - m.born).toFloat() / m.ms).coerceIn(0f, 1f)
-                val alpha = ((1f - f * f) * 255).toInt()
+                val fade = (1f - f * f).coerceIn(0f, 1f)
                 if (m.swipe) {
-                    line.alpha = alpha
-                    dot.alpha = alpha
-                    canvas.drawLine(m.x, m.y, m.x2, m.y2, line)
-                    canvas.drawCircle(m.x, m.y, 8f * density, dot)
-                    val px = m.x + (m.x2 - m.x) * f
-                    val py = m.y + (m.y2 - m.y) * f
-                    canvas.drawCircle(px, py, 14f * density, dot)
+                    // the finger's path: circles from the start to where the swipe has got to
+                    val steps = 14
+                    for (k in 0..steps) {
+                        val u = k / steps.toFloat()
+                        if (u > f + 0.05f) break
+                        circle(canvas, m.x + (m.x2 - m.x) * u, m.y + (m.y2 - m.y) * u, 0.7f, fade * (0.35f + 0.65f * u))
+                    }
                 } else {
-                    ring.alpha = alpha
-                    dot.alpha = alpha
-                    canvas.drawCircle(m.x, m.y, (16f + 30f * f) * density, ring)
-                    canvas.drawCircle(m.x, m.y, 9f * density, dot)
+                    circle(canvas, m.x, m.y, 1f + 0.35f * f, fade)
                 }
             }
             postInvalidateOnAnimation()
         }
     }
+}
+
+/**
+ * Android's own "Show taps" circles, switched on while Faze is driving the screen and put back after a quiet spell. The same trick the Termux version used.
+ * Needs root to change the setting; a failure never matters, it is only a cursor.
+ */
+class TouchCursor(
+    private val run: (String) -> String,
+    private val now: () -> Long,
+    private val later: (Long, () -> Unit) -> Unit,
+) {
+    private var on = false
+    private var prev = "0"
+    private var last = 0L
+
+    @Synchronized
+    fun touch() {
+        last = now()
+        if (!on) {
+            try {
+                val p = run("settings get system show_touches").trim()
+                prev = if (p == "0" || p == "1") p else "0"
+                run("settings put system show_touches 1")
+                on = true
+            } catch (e: Exception) {
+                return
+            }
+        }
+        later(IDLE_MS) { settle() }
+    }
+
+    @Synchronized
+    fun settle() {
+        if (!on) return
+        if (now() - last >= IDLE_MS) off() else later(IDLE_MS) { settle() }
+    }
+
+    @Synchronized
+    fun off() {
+        if (!on) return
+        on = false
+        try { run("settings put system show_touches $prev") } catch (_: Exception) {}
+    }
+
+    companion object { const val IDLE_MS = 6000L }
+}
+
+/** The system circles for taps, through [TouchCursor]. */
+class SystemTaps(private val cursor: TouchCursor) : Marks {
+    override fun tap(x: Int, y: Int, long: Boolean) = cursor.touch()
+    override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int) = cursor.touch()
+}
+
+/** Root: Android's own circles. No root: the overlay drawn by this app (which also needs the display-over-apps permission). */
+class PickMarks(private val root: Marks, private val overlay: Marks, private val useRoot: () -> Boolean) : Marks {
+    private fun pick() = if (useRoot()) root else overlay
+    override fun tap(x: Int, y: Int, long: Boolean) = pick().tap(x, y, long)
+    override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int) = pick().swipe(x1, y1, x2, y2)
 }

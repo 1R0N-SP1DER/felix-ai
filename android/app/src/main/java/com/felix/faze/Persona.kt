@@ -22,6 +22,7 @@ object Persona {
         "use it without being asked, especially for anything that can have changed (what is best, newest or cheapest, prices, versions, news). " +
         "Do not answer such things from memory when you can check. Go past the literal question: anticipate what the user will want next and include it " +
         "(a pick with the reason, the catch, where to get it, the next step), and when a request clearly has obvious extras, add them. " +
+        "When a question has several independent parts (comparing options, looking up several things), use delegate so helper models work on them at the same time. " +
         "Still keep small talk short and light.\n"
 
     /** How to work out a route before acting. General on purpose: it teaches the habit, not one example. */
@@ -30,6 +31,7 @@ object Persona {
         "(3) one search_web to find the id, address or link you are missing, then (2); (4) only then drive the screen by tapping. " +
         "Never open an app and search inside it when a link to the thing exists. Read the screen once after a screen change that matters, not after every tap. " +
         "If the user named the app to use (message someone on WhatsApp, Telegram, Instagram), use that app: a link may only get you into it faster (for example https://wa.me/<number>?text=<message> or https://t.me/<username>), never switch to a different app, and never guess a number or person, ask. " +
+        "For a task of more than two steps on the phone, call plan_route first and follow its plan. " +
         "After six tool calls without being close, stop and rethink the route.\n"
 
     fun toolNote(names: List<String>): String =
