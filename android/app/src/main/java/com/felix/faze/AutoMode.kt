@@ -47,11 +47,13 @@ object AutoMode {
         return found ?: fallback
     }
 
-    private val casualOrder = listOf("groq", "mistral", "openrouter", "gemini", "nvidia")
-    private val heavyOrder = listOf("gemini", "mistral", "groq", "openrouter", "nvidia")
+    // NVIDIA's free endpoint has the biggest daily allowance of the large models (Nemotron Ultra, GLM, DeepSeek), so it leads for deep work. Mistral's free plan locks most models, so it is last.
+    private val casualOrder = listOf("groq", "nvidia", "openrouter", "gemini", "mistral")
+    private val heavyOrder = listOf("nvidia", "gemini", "groq", "openrouter", "mistral")
+    private val codingOrder = listOf("gemini", "nvidia", "groq", "openrouter", "mistral")
 
     /**
-     * What to try, in order. Online: chat prefers Groq and OpenRouter, code and deep work prefers Gemini, and a provider that is out of
+     * What to try, in order. Online: chat prefers Groq and NVIDIA, deep work NVIDIA, code Gemini, and a provider that is out of
      * allowance goes to the back, so a limit never stops a task. A connected computer's Ollama comes before the phone's own offline model. The offline model is the last resort. Offline: LFM for chat, Qwen for the rest.
      */
     fun plan(
@@ -68,7 +70,7 @@ object AutoMode {
         val first = if (task == Task.CASUAL) casualModel else deepModel
         val second = if (task == Task.CASUAL) deepModel else casualModel
         for (p in listOf(first, second)) if (p.isNotEmpty() && offline.none { it.model == p }) offline.add(Attempt("offline", p))
-        val order = if (task == Task.CASUAL) casualOrder else heavyOrder
+        val order = when (task) { Task.CASUAL -> casualOrder; Task.CODING -> codingOrder; else -> heavyOrder }
         val usable = order.filter { it in keys }
         val ready = usable.filter { !resting(it) }.map { Attempt(it, model(it)) }
         val tired = usable.filter { resting(it) }.map { Attempt(it, model(it)) }
