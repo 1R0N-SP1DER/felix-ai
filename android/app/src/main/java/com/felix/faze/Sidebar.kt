@@ -68,6 +68,7 @@ fun ChatDrawer(core: FazeCore, onNew: () -> Unit, onOpen: (String) -> Unit, onSe
     var query by remember { mutableStateOf("") }
     var renaming by remember { mutableStateOf<ChatRecord?>(null) }
     var deleting by remember { mutableStateOf<ChatRecord?>(null) }
+    var moving by remember { mutableStateOf<ChatRecord?>(null) }
     val groups = ChatGroups.group(core.chats.toList(), startOfToday(), query)
     val name = core.settings.user.ifEmpty { "You" }
 
@@ -118,19 +119,19 @@ fun ChatDrawer(core: FazeCore, onNew: () -> Unit, onOpen: (String) -> Unit, onSe
             // chats
             LazyColumn(modifier = Modifier.weight(1f)) {
                 for (group in groups) {
-                    item(key = "h-" + group.title) {
+                    item(key = "h-" + (if (group.project) "p:" else "") + group.title) {
                         Text(
-                            group.title.uppercase(), color = Palette.Muted, fontSize = 10.9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp,
+                            (if (group.project) "▣ " else "") + group.title.uppercase(), color = if (group.project) Palette.Accent else Palette.Muted, fontSize = 10.9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp,
                             modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
                         )
                     }
                     items(group.items, key = { it.id }) { chat ->
                         ChatRow(
                             chat, chat.id == core.chatId,
-                            onOpen = { onOpen(chat.id) }, onRename = { renaming = chat }, onMove = { soonToast(context) }, onDelete = { deleting = chat },
+                            onOpen = { onOpen(chat.id) }, onRename = { renaming = chat }, onMove = { moving = chat }, onDelete = { deleting = chat },
                         )
                     }
-                    item(key = "s-" + group.title) { Box(Modifier.size(16.dp)) }
+                    item(key = "s-" + (if (group.project) "p:" else "") + group.title) { Box(Modifier.size(16.dp)) }
                 }
             }
 
@@ -165,6 +166,9 @@ fun ChatDrawer(core: FazeCore, onNew: () -> Unit, onOpen: (String) -> Unit, onSe
     }
 
     renaming?.let { chat -> RenameDialog(chat.title, onDismiss = { renaming = null }) { core.renameChat(chat.id, it); renaming = null } }
+    moving?.let { chat ->
+        ProjectDialog(chat.project, core.chats.map { it.project }.filter { it.isNotBlank() }.distinct().sortedBy { it.lowercase() }, onDismiss = { moving = null }) { core.moveChat(chat.id, it); moving = null }
+    }
     deleting?.let { chat ->
         AlertDialog(
             onDismissRequest = { deleting = null },
@@ -200,7 +204,7 @@ private fun ChatRow(chat: ChatRecord, on: Boolean, onOpen: () -> Unit, onRename:
             modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 9.dp),
         )
         ActionGlyph("✎", Palette.Muted, onRename)
-        ActionGlyph("▣", Palette.Muted, onMove, soon = true)
+        ActionGlyph("▣", if (chat.project.isNotBlank()) Palette.Accent else Palette.Muted, onMove)
         ActionGlyph("✕", Palette.Muted, onDelete)
     }
 }
@@ -211,6 +215,33 @@ private fun ActionGlyph(glyph: String, color: androidx.compose.ui.graphics.Color
         modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).let { if (soon) it.alpha(0.5f) else it }.clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) { Text(glyph, color = color, fontSize = 12.sp) }
+}
+
+/** Move to project: type a name or tap an existing project; an empty name takes the chat out of its project. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProjectDialog(current: String, existing: List<String>, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Move to project") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Palette.Faint).border(1.dp, Palette.Line2, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    if (text.isEmpty()) Text("Project name (empty removes)", color = Palette.Muted)
+                    BasicTextField(value = text, onValueChange = { text = it.take(30) }, singleLine = true, textStyle = TextStyle(color = Palette.Text, fontSize = 16.sp), cursorBrush = SolidColor(Palette.Accent), modifier = Modifier.fillMaxWidth())
+                }
+                if (existing.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (p in existing) Text(
+                        p, color = if (p == text) Palette.Accent else Palette.Dim, fontSize = 13.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).border(1.dp, if (p == text) Palette.Accent else Palette.Line2, RoundedCornerShape(50)).clickable { text = p }.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(if (text.isBlank()) "Remove" else "Move") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

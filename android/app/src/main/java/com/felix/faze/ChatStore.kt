@@ -4,7 +4,7 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class ChatRecord(val id: String, val title: String, val updated: Long, val messages: List<ChatMessage>, val renamed: Boolean = false)
+data class ChatRecord(val id: String, val title: String, val updated: Long, val messages: List<ChatMessage>, val renamed: Boolean = false, val project: String = "")
 
 /** Saved chats: one small JSON file per chat in the app's private folder. */
 class ChatStore(private val dir: File, private val now: () -> Long = { System.currentTimeMillis() }) {
@@ -44,6 +44,7 @@ class ChatStore(private val dir: File, private val now: () -> Long = { System.cu
         val existing = read(file(id))
         val keepName = existing?.renamed == true // a name the person chose is not overwritten by the automatic one
         val body = JSONObject().put("id", safe(id)).put("title", if (keepName) existing!!.title else titleFor(kept)).put("renamed", keepName)
+            .put("project", existing?.project ?: "") // a chat stays in its project while it grows
             .put("updated", now()).put("messages", arr).toString()
         val tmp = File(dir, safe(id) + ".tmp")
         tmp.writeText(body)
@@ -61,7 +62,7 @@ class ChatStore(private val dir: File, private val now: () -> Long = { System.cu
             val o = JSONObject(f.readText())
             val a = o.getJSONArray("messages")
             val list = (0 until a.length()).map { messageFrom(a.getJSONObject(it)) }
-            ChatRecord(o.getString("id"), o.getString("title"), o.getLong("updated"), list, o.optBoolean("renamed", false))
+            ChatRecord(o.getString("id"), o.getString("title"), o.getLong("updated"), list, o.optBoolean("renamed", false), o.optString("project", ""))
         } catch (e: Exception) {
             null // a damaged file is skipped, not fatal
         }
@@ -81,7 +82,18 @@ class ChatStore(private val dir: File, private val now: () -> Long = { System.cu
         if (name.isEmpty()) return
         val arr = JSONArray()
         for (m in record.messages) arr.put(messageJson(m))
-        val body = JSONObject().put("id", record.id).put("title", name).put("renamed", true).put("updated", record.updated).put("messages", arr).toString()
+        val body = JSONObject().put("id", record.id).put("title", name).put("renamed", true).put("project", record.project).put("updated", record.updated).put("messages", arr).toString()
+        file(id).writeText(body)
+    }
+
+    /** Puts a chat in a project, as in the web version (up to 30 characters). A blank name takes it out of its project. */
+    fun setProject(id: String, project: String) {
+        val name = project.trim().replace(Regex("\\s+"), " ").take(30)
+        val record = load(id) ?: return
+        val arr = JSONArray()
+        for (m in record.messages) arr.put(messageJson(m))
+        val body = JSONObject().put("id", record.id).put("title", record.title).put("renamed", record.renamed).put("project", name)
+            .put("updated", record.updated).put("messages", arr).toString()
         file(id).writeText(body)
     }
 
