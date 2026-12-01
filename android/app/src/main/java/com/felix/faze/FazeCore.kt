@@ -344,7 +344,7 @@ class FazeCore(private val app: Application) : EngineListener {
     private val hands: Hands = MarkedHands(ChoosingHands(AndroidHands(app, fastInput), NoRootHands(AndroidA11y(app)), { settings.controlMode }) { rootCheck.available() }, PickMarks(
         SystemTaps(TouchCursor({ cmd -> Su.run(cmd, 8000) }, { android.os.SystemClock.uptimeMillis() }, { ms, job -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ Thread { job() }.start() }, ms) })),
         TapMarker(app),
-        { ControlMode.useRoot(settings.controlMode) { rootCheck.available() } },
+        { !android.provider.Settings.canDrawOverlays(app) && ControlMode.useRoot(settings.controlMode) { rootCheck.available() } }, // the app's own blue ring whenever it may draw over apps, so it looks the same rooted or not
     ))
     private val screenShare = ScreenShare(
         { screenJpeg() }, hands,
