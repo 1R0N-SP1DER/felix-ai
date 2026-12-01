@@ -16,6 +16,10 @@ class Recorder {
     @Volatile
     private var running = false
 
+    /** How loud the microphone is right now, 0 to 1, for the dictation waveform. */
+    @Volatile
+    var level = 0f
+
     fun start(): Boolean {
         if (running) return true
         return try {
@@ -33,7 +37,7 @@ class Recorder {
                 val buffer = ByteArray(size)
                 while (running && pcm.size() < MAX_BYTES) {
                     val n = r.read(buffer, 0, buffer.size)
-                    if (n > 0) synchronized(pcm) { pcm.write(buffer, 0, n) }
+                    if (n > 0) { synchronized(pcm) { pcm.write(buffer, 0, n) }; level = maxOf(Pcm.level(buffer, n), level * 0.6f) }
                     else if (n < 0) break
                 }
             }.also { it.start() }
@@ -48,6 +52,7 @@ class Recorder {
 
     fun stop(): ByteArray {
         running = false
+        level = 0f
         try {
             thread?.join(1000)
         } catch (e: InterruptedException) {

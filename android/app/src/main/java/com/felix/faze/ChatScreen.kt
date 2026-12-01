@@ -55,6 +55,7 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
     val context = LocalContext.current
     var input by remember { mutableStateOf("") }
     var insertTick by remember { mutableStateOf(0) }
+    var dictating by remember { mutableStateOf(false) } // the bar under the box is the dictation one, not the usual buttons
     val focus = remember { FocusRequester() }
     LaunchedEffect(insertTick) { if (insertTick > 0) focus.requestFocus() }
     val listState = rememberLazyListState()
@@ -69,8 +70,9 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) core.startRecording()
+        if (granted) { dictating = true; core.startRecording() }
     }
+    LaunchedEffect(core.recording, core.transcribing) { if (!core.recording && !core.transcribing) dictating = false }
 
     // Voice chat and live voice need the microphone too: ask once, then carry on with what was tapped.
     var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -128,7 +130,11 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
                 value = input,
                 focus = focus,
                 onValue = { input = it },
-                recording = core.recording,
+                recording = core.recording && dictating,
+                transcribing = core.transcribing && dictating,
+                level = { core.dictationLevel() },
+                onCancelMic = { core.cancelRecording(); dictating = false },
+                onAcceptMic = { core.finishDictation { text -> input = if (input.isBlank()) text else input.trimEnd() + " " + text; insertTick++; dictating = false } },
                 busy = core.busy,
                 onSend = {
                     if (core.busy) core.stop()
@@ -138,8 +144,8 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
                     }
                 },
                 onMic = {
-                    if (core.recording) core.finishRecording()
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) core.startRecording()
+                    if (core.recording) core.finishDictation { text -> input = if (input.isBlank()) text else input.trimEnd() + " " + text; insertTick++; dictating = false }
+                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { dictating = true; core.startRecording() }
                     else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 },
                 onMicMenu = { micMenuOpen = !micMenuOpen; plusOpen = false; toolsOpen = false },
