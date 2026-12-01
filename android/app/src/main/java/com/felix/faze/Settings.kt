@@ -223,6 +223,16 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("font_choice").ifEmpty { "system" }
         set(value) = put("font_choice", value)
 
+    /** The chosen font covers the whole app, not just chat text. */
+    var fontEverywhere: Boolean
+        get() = prefs.getBoolean("font_everywhere", true)
+        set(value) = prefs.edit().putBoolean("font_everywhere", value).apply()
+
+    /** The file name of the font the person added, shown under the font choice. */
+    var customFontName: String
+        get() = text("custom_font_name")
+        set(value) = put("custom_font_name", value)
+
     var effortLevel: String
         get() = Effort.norm(text("effort_level"))
         set(value) = put("effort_level", Effort.norm(value))

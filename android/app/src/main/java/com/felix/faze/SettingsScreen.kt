@@ -141,9 +141,17 @@ private fun GeneralTab(core: FazeCore) {
         }
         Column(modifier = Modifier.padding(vertical = 10.dp)) {
             Text("Font", color = Palette.Text, modifier = Modifier.padding(bottom = 8.dp))
-            Seg(listOf("system" to "System", "serif" to "Serif", "mono" to "Mono", "custom" to "Custom"), core.fontChoice, small = true, soonValues = setOf("custom")) { core.useFont(it) }
-            Hint("The font applies to chat text.")
+            val fontPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) core.importFont(uri) }
+            Seg(listOf("system" to "System", "serif" to "Serif", "mono" to "Mono", "custom" to "Custom"), core.fontChoice, small = true) { pick ->
+                if (pick == "custom" && core.customFontName.isEmpty()) fontPicker.launch(arrayOf("*/*")) else core.useFont(pick)
+            }
+            if (core.fontChoice == "custom") Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(core.customFontName.ifEmpty { "No file chosen" }, color = Palette.Dim, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("Choose file", color = Palette.Accent, modifier = Modifier.clickable { fontPicker.launch(arrayOf("*/*")) }.padding(8.dp))
+            }
+            Hint("System is your phone's own font. Custom takes a .ttf or .otf file.")
         }
+        SettingRow("Use the font everywhere", "Off: only chat text uses it, the rest of the app keeps the system font") { FazeSwitch(core.fontEverywhere, { core.useFontEverywhere(it) }) }
         SettingRow("Animations") { FazeSwitch(core.motion, { core.useMotion(it) }) }
         SettingRow("Greeting line", last = true) { FazeSwitch(core.greetingOn, { core.useGreeting(it) }) }
     }
