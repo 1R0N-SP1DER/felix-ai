@@ -878,6 +878,18 @@ class FazeCore(private val app: Application) : EngineListener {
         }
     }
 
+    /** Moves a chat into a project (a blank name takes it out). */
+    fun moveChat(id: String, project: String) {
+        executor.execute {
+            store.setProject(id, project)
+            val list = store.list()
+            main.post {
+                chats.clear()
+                chats.addAll(list)
+            }
+        }
+    }
+
     private fun save() {
         val copy = messages.toList()
         val id = chatId
