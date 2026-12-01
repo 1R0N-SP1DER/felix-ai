@@ -175,7 +175,7 @@ class SystemTaps(private val cursor: TouchCursor) : Marks {
     override fun swipe(x1: Int, y1: Int, x2: Int, y2: Int) = cursor.touch()
 }
 
-/** Root: Android's own circles. No root: the overlay drawn by this app (which also needs the display-over-apps permission). */
+/** The app's own blue ring (the overlay) whenever it may draw over apps, so it looks the same rooted or not. Android's own circles only when it may not and root is there. */
 class PickMarks(private val root: Marks, private val overlay: Marks, private val useRoot: () -> Boolean) : Marks {
     private fun pick() = if (useRoot()) root else overlay
     override fun tap(x: Int, y: Int, long: Boolean) = pick().tap(x, y, long)
