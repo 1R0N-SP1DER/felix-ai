@@ -121,6 +121,7 @@ fun Composer(
     onSend: () -> Unit, onMic: () -> Unit, onMicMenu: () -> Unit, onLive: () -> Unit,
     onPlus: () -> Unit, onHeight: (Dp) -> Unit,
     pending: List<Attachment> = emptyList(), onRemove: (Attachment) -> Unit = {},
+    transcribing: Boolean = false, level: () -> Float = { 0f }, onCancelMic: () -> Unit = {}, onAcceptMic: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focused by remember { mutableStateOf(false) }
@@ -144,7 +145,7 @@ fun Composer(
             for (a in pending) AttachmentChip(a) { onRemove(a) }
         }
         Box(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)) {
-            if (value.isEmpty()) Text("Ask FAZE anything...", color = Palette.Muted, fontSize = 17.sp)
+            if (value.isEmpty()) Text(if (recording) "Listening..." else "Ask FAZE anything...", color = Palette.Muted, fontSize = 17.sp)
             BasicTextField(
                 value = value,
                 onValueChange = onValue,
@@ -157,7 +158,21 @@ fun Composer(
         Row(modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onPlus() }, contentAlignment = Alignment.Center) { FazeIcon(Ico.PLUS, Palette.Dim, 24.dp) }
             Spacer(Modifier.weight(1f))
-            if (recording) Text("Done", color = Palette.Warn, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(end = 2.dp))
+            if (recording || transcribing) {
+                // dictation, as in Claude: a live waveform with discard and accept in place of the buttons
+                if (recording) {
+                    DictationWave(level)
+                    Spacer(Modifier.size(10.dp))
+                    DictationButton(Ico.CLOSE, onCancelMic)
+                    Spacer(Modifier.size(8.dp))
+                    DictationButton(Ico.CHECK, onAcceptMic)
+                } else {
+                    Text("Transcribing…", color = Palette.Dim, fontSize = 14.sp)
+                    Spacer(Modifier.size(10.dp))
+                    androidx.compose.material3.CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Palette.Accent, strokeWidth = 2.dp)
+                    Spacer(Modifier.size(12.dp))
+                }
+            } else {
             Box(modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onMic() }, contentAlignment = Alignment.Center) {
                 FazeIcon(Ico.MIC, if (recording) Palette.Warn else Palette.Text, 24.dp)
             }
@@ -171,6 +186,7 @@ fun Composer(
                 else -> Box(modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onLive() }, contentAlignment = Alignment.Center) {
                     FazeIcon(Ico.WAVE, Palette.Text, 26.dp)
                 }
+            }
             }
         }
     }

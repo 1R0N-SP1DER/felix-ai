@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Ico { MIC, MIC_OFF, CHEVRON, WAVE, ARROW_UP, PLUS, CAMERA, SCREEN, CLOSE, STOP, COPY, SPEAKER, THUMB_UP, THUMB_DOWN, REFRESH, POINTER, KEYBOARD, ROTATE, DOTS, GRID, GAMEPAD, FOLDER }
+enum class Ico { CHECK, MIC, MIC_OFF, CHEVRON, WAVE, ARROW_UP, PLUS, CAMERA, SCREEN, CLOSE, STOP, COPY, SPEAKER, THUMB_UP, THUMB_DOWN, REFRESH, POINTER, KEYBOARD, ROTATE, DOTS, GRID, GAMEPAD, FOLDER }
 
 /** Simple line icons drawn on a 24 x 24 grid (no icon library: the app has none). */
 @Composable
@@ -46,6 +46,7 @@ private fun DrawScope.drawIco(kind: Ico, color: Color) {
             seg(9f, 21f, 15f, 21f)
             if (kind == Ico.MIC_OFF) seg(4f, 4f, 20f, 20f)
         }
+        Ico.CHECK -> poly(5f, 12.5f, 10f, 17.5f, 19f, 7f)
         Ico.CHEVRON -> poly(7f, 10f, 12f, 15f, 17f, 10f)
         Ico.WAVE -> {
             seg(4f, 10f, 4f, 14f)

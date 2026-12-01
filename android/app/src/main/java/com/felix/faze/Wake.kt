@@ -179,6 +179,21 @@ class FrameBuffer(private val size: Int) {
 }
 
 object Pcm {
+    /** How loud the first [n] bytes of 16-bit little-endian audio are, 0 to 1, shaped so quiet speech still moves a waveform. */
+    fun level(pcm: ByteArray, n: Int = pcm.size): Float {
+        var sum = 0.0
+        var count = 0
+        var i = 0
+        while (i + 1 < n) {
+            val sample = (pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 0xff)
+            sum += sample.toDouble() * sample
+            count++
+            i += 2
+        }
+        if (count == 0) return 0f
+        return Math.sqrt(Math.sqrt(sum / count) / 9000.0).toFloat().coerceIn(0f, 1f)
+    }
+
     /** Android hands a background app a microphone that records only zeros. Little-endian 16-bit samples. */
     fun isSilent(pcm: ByteArray, threshold: Int = 6): Boolean {
         var i = 0

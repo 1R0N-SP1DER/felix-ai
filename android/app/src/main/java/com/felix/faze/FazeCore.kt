@@ -890,6 +890,28 @@ class FazeCore(private val app: Application) : EngineListener {
         }
     }
 
+    private val titledUsers = HashMap<String, Int>()
+
+    /** After the first and the second exchange of a chat, a quick model names it from what it is about (unless the person named it). */
+    private fun maybeTitle(id: String, copy: List<ChatMessage>) {
+        val users = copy.count { it.role == "user" }
+        val last = copy.lastOrNull()
+        if (users !in 1..2 || last?.role != "assistant" || last.text.isBlank() || titledUsers[id] == users) return
+        titledUsers[id] = users
+        val transcript = ChatTitle.transcript(copy)
+        Thread {
+            try {
+                if (store.load(id)?.renamed != false) return@Thread
+                val title = delegates.title(transcript) ?: return@Thread
+                store.setTitle(id, title)
+                val list = store.list()
+                main.post { chats.clear(); chats.addAll(list) }
+            } catch (e: Exception) {
+                // the first words stay as the name
+            }
+        }.start()
+    }
+
     private fun save() {
         val copy = messages.toList()
         val id = chatId
@@ -900,6 +922,7 @@ class FazeCore(private val app: Application) : EngineListener {
                 chats.clear()
                 chats.addAll(list)
             }
+            maybeTitle(id, copy)
         }
     }
 
@@ -965,6 +988,18 @@ class FazeCore(private val app: Application) : EngineListener {
             listenControl?.resume()
             status = "couldn't open the microphone"
         }
+    }
+
+    /** How loud the microphone is right now (for the dictation waveform). */
+    fun dictationLevel(): Float = recorder.level
+
+    private var boxSink: ((String) -> Unit)? = null
+
+    /** The tick of the dictation bar: stop recording and hand the words to [into] (the message box) instead of sending them. */
+    fun finishDictation(into: (String) -> Unit) {
+        if (!recording) return
+        boxSink = into
+        finishRecording()
     }
 
     fun finishRecording() {
@@ -1224,6 +1259,8 @@ class FazeCore(private val app: Application) : EngineListener {
 
     /** One spoken request, as 16 kHz mono PCM: transcribed, then sent like typed text. Safe to call from any thread. */
     fun handlePcm(pcm: ByteArray) {
+        val sink = boxSink
+        boxSink = null
         main.post {
             if (pcm.size < Recorder.RATE) { // under half a second of audio
                 status = "didn't catch anything"
@@ -1247,7 +1284,7 @@ class FazeCore(private val app: Application) : EngineListener {
                         } else {
                             status = ""
                             sttMs = ms
-                            send(text, true)
+                            if (sink != null) sink(text) else send(text, true)
                         }
                     }
                 } catch (e: SttError) {

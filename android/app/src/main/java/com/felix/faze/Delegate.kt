@@ -97,6 +97,18 @@ class Delegates(
             .run(attempts.first().model, system, listOf("user" to goal), AgentEvents({}, {}, { _, _ -> }), { false }).trim()
     }
 
+    /** A short chat name from the first exchanges, from a quick model. Null when no model answers: the first words stay as the name. */
+    fun title(transcript: String): String? {
+        val attempts = plan("quick", 0)
+        if (attempts.isEmpty() || transcript.isBlank()) return null
+        val msgs = JSONArray().put(JSONObject().put("role", "system").put("content", ChatTitle.SYSTEM)).put(JSONObject().put("role", "user").put("content", transcript))
+        return try {
+            ChatTitle.clean(chat(attempts).chat(attempts.first().model, msgs, null, {}, { false }).content)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     companion object {
         const val PLANNER = "You plan routes for a phone assistant. Given the goal and the tools it has, reply with the shortest numbered plan, at most 6 steps, " +
             "naming the exact tool and its argument for each step. Prefer a tool, then an exact link, then one search_web for a missing id or link, and only then screen taps. " +
