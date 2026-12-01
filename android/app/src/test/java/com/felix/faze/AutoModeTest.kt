@@ -22,15 +22,15 @@ class AutoModeTest {
         assertEquals(Task.DEEP, AutoMode.kindOf("a".repeat(600)))
     }
 
-    @Test fun onlineChatPrefersGroqAndOpenRouterButCodePrefersGemini() {
+    @Test fun onlineChatPrefersGroqAndNvidiaButCodePrefersGemini() {
         val chat = plan(Task.CASUAL, true).map { it.substringBefore(":") }
-        assertEquals(listOf("groq", "openrouter", "gemini", "nvidia", "offline", "offline"), chat)
+        assertEquals(listOf("groq", "nvidia", "openrouter", "gemini", "offline", "offline"), chat)
         assertEquals("gemini", plan(Task.CODING, true).first().substringBefore(":"))
     }
 
     @Test fun aProviderOutOfAllowanceGoesToTheBackButOfflineComesBeforeIt() {
         val p = plan(Task.CASUAL, true, resting = setOf("groq")).map { it.substringBefore(":") }
-        assertEquals("openrouter", p.first())
+        assertEquals("nvidia", p.first())
         assertTrue(p.indexOf("offline") < p.indexOf("groq"))
         assertEquals("groq", p.last())
     }

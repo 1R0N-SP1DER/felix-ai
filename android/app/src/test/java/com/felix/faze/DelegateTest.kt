@@ -8,15 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DelegateTest {
-    private val keys = setOf("groq", "mistral", "gemini", "openrouter")
+    private val keys = setOf("groq", "mistral", "gemini", "openrouter", "nvidia")
 
     @Test fun jobsAreOnePerLineWithListMarksDropped() {
         assertEquals(listOf("a", "b", "c"), DelegatePlan.split("- a\n2. b\n\n* c\n"))
         assertEquals(4, DelegatePlan.split("1\n2\n3\n4\n5\n6").size)
     }
 
-    @Test fun lookupsPreferTheBigAllowanceAndQuickJobsTheFastProvider() {
-        assertEquals("mistral", DelegatePlan.order("research", keys, { false }, { "m" }, 0).first().provider)
+    @Test fun lookupsPreferTheBiggestAllowanceAndQuickJobsTheFastProvider() {
+        assertEquals("nvidia", DelegatePlan.order("research", keys, { false }, { "m" }, 0).first().provider)
         assertEquals("groq", DelegatePlan.order("quick", keys, { false }, { "m" }, 0).first().provider)
     }
 
@@ -67,7 +67,7 @@ class DelegateTest {
 
     @Test fun planningStartsOnTheBiggestDailyAllowanceOfTheSmartModels() {
         assertEquals("groq", DelegatePlan.order("think", keys, { false }, { "m" }, 0).first().provider)
-        assertEquals("gemini", DelegatePlan.order("think", keys, { it == "groq" }, { "m" }, 0).first().provider)
+        assertEquals("nvidia", DelegatePlan.order("think", keys, { it == "groq" }, { "m" }, 0).first().provider)
     }
 
     @Test fun plannerWithNoKeySaysSo() {
