@@ -865,6 +865,30 @@ class FazeCore(private val app: Application) : EngineListener {
 
     fun useFont(font: String) { settings.fontChoice = font; fontChoice = font }
 
+    var fontEverywhere by mutableStateOf(settings.fontEverywhere)
+    var customFontName by mutableStateOf(settings.customFontName)
+    var fontVersion by mutableStateOf(0)
+
+    fun useFontEverywhere(on: Boolean) { settings.fontEverywhere = on; fontEverywhere = on }
+
+    /** Takes a .ttf, .otf or .ttc file the person picked and makes it the font. */
+    fun importFont(uri: android.net.Uri) {
+        executor.execute {
+            val name = FontStore.import(app, uri)
+            main.post {
+                if (name == null) {
+                    status = "That isn't a usable font file. Pick a .ttf or .otf file (up to 20 MB)."
+                } else {
+                    settings.customFontName = name
+                    customFontName = name
+                    fontVersion++
+                    useFont("custom")
+                    status = "Font set: $name"
+                }
+            }
+        }
+    }
+
     fun useGreeting(on: Boolean) { settings.greeting = on; greetingOn = on }
 
     fun renameChat(id: String, title: String) {

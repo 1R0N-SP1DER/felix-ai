@@ -94,11 +94,20 @@ fun FazeRoot(vm: ChatViewModel = viewModel()) {
     // The look from Settings > General: text size scales everything (the page's --fs), the font is for chat text, motion gates animations.
     val density = LocalDensity.current
     val factor = when (core.textSize) { "s" -> 14.5f / 16f; "l" -> 18f / 16f; else -> 1f }
-    val readFont = when (core.fontChoice) { "serif" -> FontFamily.Serif; "mono" -> FontFamily.Monospace; else -> FontFamily.Default }
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val readFont = when (core.fontChoice) {
+        "serif" -> FontFamily.Serif
+        "mono" -> FontFamily.Monospace
+        "custom" -> FontStore.family(appContext, core.fontVersion) ?: FontFamily.Default
+        else -> FontFamily.Default
+    }
+    val baseStyle = androidx.compose.material3.LocalTextStyle.current
+    val everywhere = if (core.fontEverywhere) baseStyle.merge(androidx.compose.ui.text.TextStyle(fontFamily = readFont)) else baseStyle
     CompositionLocalProvider(
         LocalDensity provides Density(density.density, density.fontScale * factor),
         LocalMotion provides core.motion,
         LocalReadFont provides readFont,
+        androidx.compose.material3.LocalTextStyle provides everywhere,
     ) {
 
     Box(modifier = Modifier.fillMaxSize()) {
