@@ -22,7 +22,7 @@ class ToolsTest {
     fun theSchemaListsEveryToolWithItsParameters() {
         assertEquals(
             listOf("get_current_datetime", "get_battery_status", "set_volume", "get_wifi_status", "read_clipboard", "write_clipboard", "vibrate",
-                "search_web", "open_url", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
+                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
             tools.names(),
         )
         val schema = tools.schema()
@@ -34,6 +34,35 @@ class ToolsTest {
         assertEquals("integer", byName.getValue("set_volume").getJSONObject("parameters").getJSONObject("properties").getJSONObject("level").getString("type"))
         assertEquals("city", byName.getValue("get_weather").getJSONObject("parameters").getJSONArray("required").getString(0))
         assertEquals(0, byName.getValue("vibrate").getJSONObject("parameters").getJSONArray("required").length())
+    }
+
+    @Test
+    fun alarmsTimersEventsAndMapsReachTheDevice() {
+        assertTrue(run("set_alarm", """{"time":"6:45","label":"gym","repeat":"mon,wed"}""").ok)
+        assertTrue(run("set_timer", """{"minutes":1.5,"label":""}""").ok)
+        assertTrue(run("add_calendar_event", """{"title":"Dentist","start":"2026-12-05 14:30","end":"","location":"","notes":""}""").ok)
+        assertTrue(run("navigate", """{"destination":"Ikeja City Mall","mode":"Walking","show":false}""").ok)
+        assertEquals(listOf("alarm:6:45:gym:[2, 4]", "timer:90:", "event:Dentist:3600000", "nav:Ikeja City Mall:walking:false"), device.log)
+    }
+
+    @Test
+    fun badAlarmEventAndTimerInputsAreRefusedWithAReason() {
+        assertFalse(run("set_alarm", """{"time":"25:00"}""").ok)
+        assertFalse(run("set_timer", """{"minutes":0}""").ok)
+        assertFalse(run("add_calendar_event", """{"title":"x","start":"tomorrow"}""").ok)
+        assertFalse(run("add_calendar_event", """{"title":"x","start":"2026-12-05 14:30","end":"2026-12-05 13:00"}""").ok)
+        assertFalse(run("navigate", """{"destination":" "}""").ok)
+        assertEquals(emptyList<String>(), device.log)
+    }
+
+    @Test
+    fun whenParseReadsClocksDatesAndDays() {
+        assertEquals(Pair(7, 5), WhenParse.clock("07:05"))
+        assertEquals(null, WhenParse.clock("7pm"))
+        assertEquals(listOf(2, 3, 4, 5, 6), WhenParse.days("weekdays"))
+        assertEquals(listOf(2, 6), WhenParse.days("Mon, fri"))
+        assertEquals(null, WhenParse.dateTime("2026-13-40 10:00"))
+        assertTrue(WhenParse.dateTime("2026-12-05T14:30") != null)
     }
 
     @Test

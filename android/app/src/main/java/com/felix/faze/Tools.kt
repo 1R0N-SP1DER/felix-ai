@@ -30,12 +30,49 @@ interface DeviceApi {
     fun openApp(name: String): String
     fun listApps(search: String): String
     fun openUrl(url: String): String
+    /** Sets a real alarm in the clock app. days is a list of Calendar day numbers (1 = Sunday); empty means once. */
+    fun setAlarm(hour: Int, minute: Int, label: String, days: List<Int>): String
+    fun setTimer(seconds: Int, label: String): String
+    /** Opens the calendar with the event filled in, ready to save. */
+    fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String): String
+    /** Opens turn-by-turn navigation (mode: driving, walking, bicycling, transit) or just shows the place when show is true. */
+    fun navigate(destination: String, mode: String, show: Boolean): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
 
     /** What is on the screen right now, as text (needs root). Throws with a readable reason. */
     fun readScreen(): String
+}
+
+object WhenParse {
+    /** "07:30", "7:30", "7" or "19:05" to hour and minute, or null. */
+    fun clock(text: String): Pair<Int, Int>? {
+        val m = Regex("^(\\d{1,2})(?::(\\d{2}))?$").matchEntire(text.trim()) ?: return null
+        val h = m.groupValues[1].toInt(); val min = m.groupValues[2].ifEmpty { "0" }.toInt()
+        return if (h in 0..23 && min in 0..59) Pair(h, min) else null
+    }
+
+    /** "2026-12-05 14:30" in the phone's time zone to epoch millis, or null. */
+    fun dateTime(text: String): Long? = try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        f.isLenient = false
+        f.parse(text.trim().replace('T', ' '))?.time
+    } catch (e: Exception) { null }
+
+    private val names = mapOf("sun" to 1, "mon" to 2, "tue" to 3, "wed" to 4, "thu" to 5, "fri" to 6, "sat" to 7)
+
+    /** "mon,wed,fri", "weekdays", "daily" to Calendar day numbers. */
+    fun days(text: String): List<Int> {
+        val t = text.trim().lowercase()
+        return when {
+            t.isEmpty() || t == "once" -> emptyList()
+            t == "daily" || t == "every day" -> (1..7).toList()
+            t == "weekdays" -> listOf(2, 3, 4, 5, 6)
+            t == "weekends" -> listOf(1, 7)
+            else -> t.split(Regex("[ ,]+")).mapNotNull { names[it.take(3)] }.distinct()
+        }
+    }
 }
 
 object AppMatch {
@@ -114,6 +151,14 @@ class Tools(
             Param("query", "string", "what to search for")))
         out.put(tool("open_url", "Call this when the user asks to open a link or website. Opens a link on the device: https:// pages (also app pages, such as a Google Play or Google Maps link), tel:+234... (opens the dialer), sms:+234... (opens a message), mailto:a@b.com (opens a new email) and geo:0,0?q=place (opens maps).",
             Param("url", "string", "the full link, such as https://example.com or tel:+2348012345678")))
+        out.put(tool("set_alarm", "Call this for 'wake me at 7', 'set an alarm'. Sets a real alarm in the clock app, no screens to tap. time is 24 hour HH:mm. repeat is empty for once, or daily, weekdays, weekends, or days such as mon,wed.",
+            Param("time", "string", "24 hour time such as 07:30"), Param("label", "string", "what the alarm is for, or an empty string"), Param("repeat", "string", "empty, daily, weekdays, weekends or mon,wed,fri")))
+        out.put(tool("set_timer", "Call this for 'timer for 10 minutes'. Starts a real countdown timer in the clock app.",
+            Param("minutes", "number", "length in minutes, decimals allowed"), Param("label", "string", "what the timer is for, or an empty string")))
+        out.put(tool("add_calendar_event", "Call this for 'add X to my calendar', meetings, appointments, and 'remind me on <date>' reminders. Opens the calendar with the event filled in; the user taps Save. start and end are yyyy-MM-dd HH:mm in the phone's local time: work out the date from get_current_datetime first. Leave end empty for one hour.",
+            Param("title", "string", "event title"), Param("start", "string", "yyyy-MM-dd HH:mm"), Param("end", "string", "yyyy-MM-dd HH:mm or empty"), Param("location", "string", "place or empty"), Param("notes", "string", "details or empty")))
+        out.put(tool("navigate", "Call this for directions, 'take me to', 'how do I get to', or 'show X on the map'. Opens Google Maps with turn-by-turn navigation to the place (or just the map when show is true). Pass the place name or address as the user said it.",
+            Param("destination", "string", "place name or address"), Param("mode", "string", "driving, walking, bicycling or transit"), Param("show", "boolean", "true to only show it on the map instead of starting navigation")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -214,6 +259,29 @@ class Tools(
                 "open_app" -> {
                     val app = args.optString("app", "").trim()
                     if (app.isEmpty()) fail("which app?") else ok(device.openApp(app))
+                }
+                "set_alarm" -> {
+                    val t = WhenParse.clock(args.optString("time", ""))
+                    if (t == null) fail("time must be HH:mm on a 24 hour clock") else
+                        ok(device.setAlarm(t.first, t.second, args.optString("label", "").trim(), WhenParse.days(args.optString("repeat", ""))))
+                }
+                "set_timer" -> {
+                    val secs = Math.round(args.optDouble("minutes", 0.0) * 60).toInt()
+                    if (secs <= 0 || secs > 86400) fail("minutes must be between a fraction of a minute and 1440") else ok(device.setTimer(secs, args.optString("label", "").trim()))
+                }
+                "add_calendar_event" -> {
+                    val title = args.optString("title", "").trim()
+                    val start = WhenParse.dateTime(args.optString("start", ""))
+                    val endText = args.optString("end", "").trim()
+                    val end = if (endText.isEmpty()) start?.plus(3_600_000L) else WhenParse.dateTime(endText)
+                    if (title.isEmpty()) fail("what is the event called?")
+                    else if (start == null || end == null) fail("start and end must look like 2026-12-05 14:30")
+                    else if (end <= start) fail("the end must be after the start")
+                    else ok(device.addEvent(title, start, end, args.optString("location", "").trim(), args.optString("notes", "").trim()))
+                }
+                "navigate" -> {
+                    val place = args.optString("destination", "").trim()
+                    if (place.isEmpty()) fail("where to?") else ok(device.navigate(place, args.optString("mode", "driving").trim().lowercase(), args.optBoolean("show", false)))
                 }
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
