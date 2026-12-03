@@ -10,6 +10,8 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
+import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -90,6 +92,48 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         return "Opened $url."
+    }
+
+    private fun launch(intent: Intent, what: String): String {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { context.startActivity(intent) } catch (e: android.content.ActivityNotFoundException) { throw ToolFailure("no app on this phone can $what") }
+        return ""
+    }
+
+    override fun setAlarm(hour: Int, minute: Int, label: String, days: List<Int>): String {
+        val i = Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour).putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        if (label.isNotEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, label)
+        if (days.isNotEmpty()) i.putExtra(AlarmClock.EXTRA_DAYS, ArrayList(days))
+        launch(i, "set alarms")
+        val repeat = if (days.isEmpty()) "" else " (repeating)"
+        return "Alarm set for %02d:%02d%s. Check the clock app if you want to see it listed.".format(hour, minute, repeat)
+    }
+
+    override fun setTimer(seconds: Int, label: String): String {
+        val i = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        if (label.isNotEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, label)
+        launch(i, "start timers")
+        return "Timer started for ${seconds / 60} min ${seconds % 60} s."
+    }
+
+    override fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String): String {
+        val i = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+        if (location.isNotEmpty()) i.putExtra(CalendarContract.Events.EVENT_LOCATION, location)
+        if (notes.isNotEmpty()) i.putExtra(CalendarContract.Events.DESCRIPTION, notes)
+        launch(i, "add calendar events")
+        return "Opened the calendar with '$title' filled in. The user still has to tap Save; read_screen and tap Save if they asked you to finish it."
+    }
+
+    override fun navigate(destination: String, mode: String, show: Boolean): String {
+        val q = Uri.encode(destination)
+        val m = when (mode) { "walking" -> "w"; "bicycling", "cycling", "bike" -> "b"; "transit" -> "r"; else -> "d" }
+        val uri = if (show) Uri.parse("geo:0,0?q=$q") else Uri.parse("google.navigation:q=$q&mode=$m")
+        val i = Intent(Intent.ACTION_VIEW, uri)
+        if (!show && context.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null) i.setPackage("com.google.android.apps.maps")
+        launch(i, "show maps")
+        return if (show) "Showing $destination on the map." else "Navigation to $destination started."
     }
 
     override fun readClipboard(): String {
