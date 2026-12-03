@@ -1018,7 +1018,7 @@ class FazeCore(private val app: Application) : EngineListener {
     /** The words Android has heard so far this dictation, with when each appeared (drawn blue, fading to grey). */
     var liveDraft by mutableStateOf<List<DraftWord>>(emptyList())
         private set
-    private var live: LiveDictation? = null
+    private var dictLive: LiveDictation? = null
     private var liveLevel = 0f
     private var recorderOn = false
     private var groqRefines = false
@@ -1048,17 +1048,17 @@ class FazeCore(private val app: Application) : EngineListener {
                 { level -> liveLevel = level },
                 { why -> main.post { status = why } },
             )
-            live = l
+            dictLive = l
             val failed = l.start()
-            if (failed != null) { live = null; status = failed; if (!recorderOn) { listenControl?.resume(); return } }
+            if (failed != null) { dictLive = null; status = failed; if (!recorderOn) { listenControl?.resume(); return } }
         }
         recording = true
         status = ""
     }
 
     private fun stopLive(): Pair<String, Float?> {
-        val l = live
-        live = null
+        val l = dictLive
+        dictLive = null
         val out = Pair(l?.text().orEmpty(), l?.confidence())
         l?.stop()
         liveLevel = 0f
