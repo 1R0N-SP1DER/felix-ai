@@ -121,7 +121,7 @@ fun Composer(
     onSend: () -> Unit, onMic: () -> Unit, onMicMenu: () -> Unit, onLive: () -> Unit,
     onPlus: () -> Unit, onHeight: (Dp) -> Unit,
     pending: List<Attachment> = emptyList(), onRemove: (Attachment) -> Unit = {},
-    transcribing: Boolean = false, level: () -> Float = { 0f }, onCancelMic: () -> Unit = {}, onAcceptMic: () -> Unit = {},
+    transcribing: Boolean = false, level: () -> Float = { 0f }, draft: () -> List<DraftWord> = { emptyList() }, onCancelMic: () -> Unit = {}, onAcceptMic: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var focused by remember { mutableStateOf(false) }
@@ -146,7 +146,8 @@ fun Composer(
         }
         Box(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)) {
             if (value.isEmpty()) Text(if (recording) "Listening..." else "Ask FAZE anything...", color = Palette.Muted, fontSize = 17.sp)
-            BasicTextField(
+            if (recording && draft().isNotEmpty()) LiveDraftText(value, draft)
+            else BasicTextField(
                 value = value,
                 onValueChange = onValue,
                 textStyle = TextStyle(color = Palette.Text, fontSize = 17.sp, lineHeight = 24.sp),

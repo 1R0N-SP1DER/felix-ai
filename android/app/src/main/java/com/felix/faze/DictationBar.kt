@@ -19,6 +19,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /** The bars of the dictation waveform: the last [max] loudness readings, oldest first. */
@@ -56,4 +65,21 @@ fun DictationButton(icon: Ico, onClick: () -> Unit) {
         modifier = Modifier.size(46.dp).clip(shape).background(Palette.Faint).border(1.dp, Palette.Line2, shape).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) { FazeIcon(icon, Palette.Text, 24.dp) }
+}
+
+/** The text already in the box, then the words being dictated: bright blue when just heard, settling to dim grey after about three seconds. */
+@Composable
+fun LiveDraftText(prefix: String, draft: () -> List<DraftWord>) {
+    var now by remember { mutableStateOf(android.os.SystemClock.uptimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = android.os.SystemClock.uptimeMillis(); delay(100) } }
+    val fresh = Palette.Blue
+    val settled = Palette.Dim.copy(alpha = 0.75f)
+    val text: AnnotatedString = buildAnnotatedString {
+        if (prefix.isNotEmpty()) { withStyle(SpanStyle(color = Palette.Text)) { append(prefix.trimEnd()) }; append(" ") }
+        for ((i, w) in draft().withIndex()) {
+            if (i > 0) append(" ")
+            withStyle(SpanStyle(color = lerp(fresh, settled, DraftWords.fade(now - w.born)))) { append(w.text) }
+        }
+    }
+    BasicText(text, style = TextStyle(color = Palette.Text, fontSize = 17.sp, lineHeight = 24.sp), maxLines = 5)
 }
