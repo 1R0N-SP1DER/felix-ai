@@ -70,7 +70,7 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) { dictating = true; core.startRecording() }
+        if (granted) { dictating = true; core.startDictation() }
     }
     LaunchedEffect(core.recording, core.transcribing) { if (!core.recording && !core.transcribing) dictating = false }
 
@@ -133,6 +133,7 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
                 recording = core.recording && dictating,
                 transcribing = core.transcribing && dictating,
                 level = { core.dictationLevel() },
+                draft = { core.liveDraft },
                 onCancelMic = { core.cancelRecording(); dictating = false },
                 onAcceptMic = { core.finishDictation { text -> input = if (input.isBlank()) text else input.trimEnd() + " " + text; insertTick++; dictating = false } },
                 busy = core.busy,
@@ -145,7 +146,7 @@ fun ChatScreen(core: FazeCore, onMenu: () -> Unit, onSettings: () -> Unit, onAct
                 },
                 onMic = {
                     if (core.recording) core.finishDictation { text -> input = if (input.isBlank()) text else input.trimEnd() + " " + text; insertTick++; dictating = false }
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { dictating = true; core.startRecording() }
+                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { dictating = true; core.startDictation() }
                     else micPermission.launch(Manifest.permission.RECORD_AUDIO)
                 },
                 onMicMenu = { micMenuOpen = !micMenuOpen; plusOpen = false; toolsOpen = false },

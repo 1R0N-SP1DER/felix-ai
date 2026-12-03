@@ -2,6 +2,7 @@ package com.felix.faze
 
 import android.app.Application
 import android.content.Intent
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -1014,16 +1015,84 @@ class FazeCore(private val app: Application) : EngineListener {
         }
     }
 
+    /** The words Android has heard so far this dictation, with when each appeared (drawn blue, fading to grey). */
+    var liveDraft by mutableStateOf<List<DraftWord>>(emptyList())
+        private set
+    private var dictLive: LiveDictation? = null
+    private var liveLevel = 0f
+    private var recorderOn = false
+    private var groqRefines = false
+
     /** How loud the microphone is right now (for the dictation waveform). */
-    fun dictationLevel(): Float = recorder.level
+    fun dictationLevel(): Float = if (recorderOn) recorder.level else liveLevel
+
+    /** Starts dictation with the engines the setting and the available keys allow. */
+    fun startDictation() {
+        val androidOk = android.speech.SpeechRecognizer.isRecognitionAvailable(app)
+        val (useAndroid, useGroq) = DictationEngine.plan(settings.dictationEngine, androidOk, settings.groqKey.isNotBlank())
+        if (!useAndroid && !useGroq) { status = "Dictation needs a Groq key or Android speech recognition"; return }
+        speaker.stop()
+        listenControl?.pause()
+        liveDraft = emptyList()
+        recorderOn = false
+        groqRefines = useGroq
+        if (useGroq) {
+            if (!recorder.start()) {
+                if (!useAndroid) { listenControl?.resume(); status = "couldn't open the microphone"; return }
+            } else recorderOn = true
+        }
+        if (useAndroid) {
+            val l = LiveDictation(
+                app,
+                { text -> main.post { liveDraft = DraftWords.update(liveDraft, text, SystemClock.uptimeMillis()) } },
+                { level -> liveLevel = level },
+                { why -> main.post { status = why } },
+            )
+            dictLive = l
+            val failed = l.start()
+            if (failed != null) { dictLive = null; status = failed; if (!recorderOn) { listenControl?.resume(); return } }
+        }
+        recording = true
+        status = ""
+    }
+
+    private fun stopDictLive(): Pair<String, Float?> {
+        val l = dictLive
+        dictLive = null
+        val out = Pair(l?.text().orEmpty(), l?.confidence())
+        l?.stop()
+        liveLevel = 0f
+        liveDraft = emptyList()
+        return out
+    }
 
     private var boxSink: ((String) -> Unit)? = null
 
     /** The tick of the dictation bar: stop recording and hand the words to [into] (the message box) instead of sending them. */
     fun finishDictation(into: (String) -> Unit) {
         if (!recording) return
-        boxSink = into
-        finishRecording()
+        val (heard, conf) = stopDictLive()
+        if (!recorderOn) { // Android only
+            recording = false
+            listenControl?.resume()
+            if (heard.isBlank()) status = "didn't catch anything" else into(heard)
+            return
+        }
+        if (heard.isBlank()) { boxSink = into; recorderOn = false; finishRecording(); return } // Whisper only (or Android heard nothing)
+        recording = false
+        recorderOn = false
+        val pcm = recorder.stop()
+        listenControl?.resume()
+        if (pcm.size < Recorder.RATE || Pcm.isSilent(pcm)) { into(heard); return } // both engines cannot share the mic on every phone: keep Android's words
+        status = "polishing..."
+        transcribing = true
+        executor.execute {
+            val merged = try {
+                val r = stt.transcribeDetailed(Wav.fromPcm(pcm, Recorder.RATE))
+                DictationMerge.choose(heard, conf, r.text, r.avgLogprob)
+            } catch (e: Exception) { heard }
+            main.post { transcribing = false; status = ""; into(merged) }
+        }
     }
 
     fun finishRecording() {
@@ -1260,7 +1329,9 @@ class FazeCore(private val app: Application) : EngineListener {
     fun cancelRecording() {
         if (!recording) return
         recording = false
-        recorder.stop()
+        stopDictLive()
+        if (recorderOn) recorder.stop()
+        recorderOn = false
         listenControl?.resume()
     }
 

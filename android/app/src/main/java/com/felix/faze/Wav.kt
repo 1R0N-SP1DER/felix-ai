@@ -52,7 +52,36 @@ object Wav {
 }
 
 /** Speech to text with Groq's Whisper: one upload, the words come back. */
+/** Whisper's text and how sure it was: the mean avg_logprob of its segments (closer to 0 is surer), or null when it gave none. */
+data class SttResult(val text: String, val avgLogprob: Double?)
+
 class Stt(private val transport: Transport, private val key: () -> String, private val model: String = "whisper-large-v3-turbo") {
+    fun transcribeDetailed(wav: ByteArray): SttResult {
+        val apiKey = key().trim()
+        if (apiKey.isEmpty()) throw SttError("Groq has no key (add it under Keys)")
+        val m = Wav.multipart("----faze" + System.nanoTime(), mapOf("model" to model, "response_format" to "verbose_json", "temperature" to "0"),
+            "file", "speech.wav", "audio/wav", wav)
+        val r = try {
+            transport.post("${Groq.BASE}/audio/transcriptions", mapOf("Authorization" to "Bearer $apiKey"), m.body, m.contentType, 30000)
+        } catch (e: IOException) {
+            throw SttError("speech recognition: network error (${e.javaClass.simpleName})")
+        }
+        if (r.status != 200) throw SttError("speech recognition: " + (classify(r.status, r.body, r.headers).message ?: "failed (${r.status})"))
+        return parseDetailed(r.body)
+    }
+
+    companion object {
+        fun parseDetailed(body: String): SttResult = try {
+            val o = JSONObject(body)
+            val segs = o.optJSONArray("segments")
+            val values = ArrayList<Double>()
+            if (segs != null) for (i in 0 until segs.length()) segs.optJSONObject(i)?.let { if (it.has("avg_logprob")) values.add(it.optDouble("avg_logprob")) }
+            SttResult(o.optString("text", "").trim(), if (values.isEmpty()) null else values.average())
+        } catch (e: Exception) {
+            throw SttError("speech recognition sent something unreadable")
+        }
+    }
+
     fun transcribe(wav: ByteArray): String {
         val apiKey = key().trim()
         if (apiKey.isEmpty()) throw SttError("Groq has no key (add it under Keys)")

@@ -370,6 +370,14 @@ private fun AgentTab(core: FazeCore) {
             }
         }
     }
+    SettingsCard("Dictation") {
+        var engine by remember { mutableStateOf(core.settings.dictationEngine) }
+        SettingRow("How dictation listens", "Both: words appear live (Android) and Whisper corrects them when you tap the tick. Android only: live, no internet to Groq. Whisper only: most accurate, text appears after the tick.", last = true) {
+            for ((id, label) in listOf(DictationEngine.BOTH to "Both", DictationEngine.ANDROID to "Android", DictationEngine.GROQ to "Whisper")) {
+                Text(label, color = if (engine == id) Palette.Accent else Palette.Dim, modifier = Modifier.clickable { engine = id; core.settings.dictationEngine = id }.padding(8.dp))
+            }
+        }
+    }
     SettingsCard("Working window") {
         var floatWork by remember { mutableStateOf(core.settings.floatWork) }
         SettingRow("Show while it works in another app", "A small card shows what Faze is doing, with Stop. Tap it to come back. Needs Display over other apps", last = true) { FazeSwitch(floatWork, { floatWork = it; core.settings.floatWork = it; core.refreshWork() }) }

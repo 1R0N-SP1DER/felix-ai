@@ -254,6 +254,11 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = prefs.getBoolean("float_work", true)
         set(value) = prefs.edit().putBoolean("float_work", value).apply()
 
+    /** How dictation hears you: both (Android types live, Whisper corrects on the tick), android (live only) or groq (Whisper only, after you finish). */
+    var dictationEngine: String
+        get() = text("dictation_engine").ifEmpty { DictationEngine.BOTH }
+        set(value) = put("dictation_engine", value)
+
     var motion: Boolean
         get() = prefs.getBoolean("motion", true)
         set(value) = prefs.edit().putBoolean("motion", value).apply()
