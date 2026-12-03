@@ -43,6 +43,14 @@ interface DeviceApi {
     fun findContact(name: String): String
     /** Where the phone is now, as a place name and coordinates (asks for the Location permission the first time). */
     fun location(): String
+    /** Recent calls (asks for the Call log permission the first time). */
+    fun readCallLog(count: Int): String
+    /** Recent text messages, optionally only from one sender name or number (asks for the SMS permission the first time). */
+    fun readSms(count: Int, from: String): String
+    /** play_pause, next, previous or stop for whatever music or video is playing. */
+    fun mediaControl(action: String): String
+    /** Recent notifications from any app (needs Notification access, which opens its Settings page the first time). */
+    fun readNotifications(count: Int): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -170,6 +178,14 @@ class Tools(
         out.put(tool("find_contact", "Call this for 'what is Tunde's number', 'call Mum', 'text Ada'. Looks up contacts by name and returns their phone numbers; then use open_url with tel: or sms: to call or message. If the phone has not allowed it yet, this asks the user on screen.",
             Param("name", "string", "part of the contact's name")))
         out.put(tool("get_location", "Call this for 'where am I', 'near me', 'nearest', 'weather here', 'how far is X'. Returns the phone's current place and coordinates; then use search_web or navigate with the town. If the phone has not allowed it yet, this asks the user on screen."))
+        out.put(tool("read_call_log", "Call this for 'who called me', 'missed calls', 'did Ada call'. Lists recent calls with name or number, type and time. If the phone has not allowed it yet, this asks the user on screen.",
+            Param("count", "integer", "how many recent calls, 1 to 30")))
+        out.put(tool("read_sms", "Call this for 'read my texts', 'what did the bank text me', 'any code from X'. Lists recent text messages (newest first). Leave from empty for all senders, or give part of a name or number. If the phone has not allowed it yet, this asks the user on screen.",
+            Param("count", "integer", "how many messages, 1 to 20"), Param("from", "string", "part of the sender's name or number, or an empty string")))
+        out.put(tool("media_control", "Call this for 'pause the music', 'next song', 'previous track', 'stop playing'. Controls whatever is playing (Spotify, YouTube Music, a video). action is play_pause, next, previous or stop.",
+            Param("action", "string", "play_pause, next, previous or stop")))
+        out.put(tool("read_notifications", "Call this for 'what notifications do I have', 'did anyone message me on WhatsApp', 'what did that notification say'. Lists the most recent notifications from all apps. The first time, the user must switch on Notification access for Faze: this opens that page for them.",
+            Param("count", "integer", "how many, 1 to 30")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -300,6 +316,13 @@ class Tools(
                     if (n.isEmpty()) fail("whose number?") else ok(device.findContact(n))
                 }
                 "get_location" -> ok(device.location())
+                "read_call_log" -> ok(device.readCallLog(if (args.has("count")) args.optInt("count", 10).coerceIn(1, 30) else 10))
+                "read_sms" -> ok(device.readSms(if (args.has("count")) args.optInt("count", 5).coerceIn(1, 20) else 5, args.optString("from", "").trim()))
+                "media_control" -> {
+                    val a = args.optString("action", "").trim().lowercase()
+                    if (a !in setOf("play_pause", "next", "previous", "stop")) fail("action must be play_pause, next, previous or stop") else ok(device.mediaControl(a))
+                }
+                "read_notifications" -> ok(device.readNotifications(if (args.has("count")) args.optInt("count", 10).coerceIn(1, 30) else 10))
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
                     val url = AppStore.link(app)
