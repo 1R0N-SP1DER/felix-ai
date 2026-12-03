@@ -20,6 +20,9 @@ object PermissionPolicy {
         "search_web" to Tier.SAFE,
         "open_url" to Tier.SAFE,
         "open_app" to Tier.SAFE,
+        "read_calendar" to Tier.SAFE, // Android's own permission prompt is the consent
+        "find_contact" to Tier.SAFE,
+        "get_location" to Tier.SAFE,
         "set_alarm" to Tier.SAFE,
         "set_timer" to Tier.SAFE,
         "add_calendar_event" to Tier.SAFE,

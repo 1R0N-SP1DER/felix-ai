@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -134,6 +135,75 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         if (!show && context.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null) i.setPackage("com.google.android.apps.maps")
         launch(i, "show maps")
         return if (show) "Showing $destination on the map." else "Navigation to $destination started."
+    }
+
+    private fun need(perms: List<String>, what: String) {
+        if (!PermissionBridge.ensure(context, perms)) throw ToolFailure("the user did not allow $what, so I cannot do that. They can allow it in Android's App info for Faze.")
+    }
+
+    override fun readCalendar(days: Int): String {
+        need(listOf(android.Manifest.permission.READ_CALENDAR), "Calendar access")
+        val from = System.currentTimeMillis()
+        val to = from + days * 86_400_000L
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also { android.content.ContentUris.appendId(it, from); android.content.ContentUris.appendId(it, to) }.build()
+        val fmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
+        val day = SimpleDateFormat("EEE d MMM", Locale.getDefault())
+        val lines = ArrayList<String>()
+        context.contentResolver.query(uri, arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,
+            CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.ALL_DAY), null, null, CalendarContract.Instances.BEGIN + " ASC")?.use { c ->
+            while (c.moveToNext() && lines.size < 40) {
+                val allDay = c.getInt(4) == 1
+                val begin = c.getLong(1)
+                val where = c.getString(3).orEmpty().let { if (it.isBlank()) "" else " at $it" }
+                lines.add((if (allDay) day.format(Date(begin)) + " (all day)" else fmt.format(Date(begin)) + " to " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(c.getLong(2)))) +
+                    ": " + c.getString(0).orEmpty().ifBlank { "(no title)" } + where)
+            }
+        }
+        return if (lines.isEmpty()) "Nothing on the calendar in the next $days day(s)." else "Calendar, next $days day(s):\n" + lines.joinToString("\n")
+    }
+
+    override fun findContact(name: String): String {
+        need(listOf(android.Manifest.permission.READ_CONTACTS), "Contacts access")
+        val seen = LinkedHashSet<String>()
+        context.contentResolver.query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?", arrayOf("%$name%"), ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC")?.use { c ->
+            while (c.moveToNext() && seen.size < 8) seen.add(c.getString(0).orEmpty() + ": " + c.getString(1).orEmpty())
+        }
+        return if (seen.isEmpty()) "No contact matches '$name'." else seen.joinToString("\n")
+    }
+
+    @android.annotation.SuppressLint("MissingPermission")
+    override fun location(): String {
+        val both = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+        PermissionBridge.ensure(context, both)
+        if (both.none { context.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED })
+            throw ToolFailure("the user did not allow Location access, so I cannot do that. They can allow it in Android's App info for Faze.")
+        val lm = context.getSystemService(android.location.LocationManager::class.java) ?: throw ToolFailure("this phone has no location service")
+        val providers = lm.getProviders(true)
+        if (providers.isEmpty()) throw ToolFailure("Location is switched off on the phone: ask the user to turn it on in the quick settings")
+        var best: android.location.Location? = providers.mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: SecurityException) { null } }.maxByOrNull { it.time }
+        if (best == null || System.currentTimeMillis() - best.time > 10 * 60_000) {
+            val latch = java.util.concurrent.CountDownLatch(1)
+            var fresh: android.location.Location? = null
+            val provider = if (providers.contains(android.location.LocationManager.GPS_PROVIDER)) android.location.LocationManager.GPS_PROVIDER else providers.first()
+            val listener = android.location.LocationListener { fresh = it; latch.countDown() }
+            try {
+                @Suppress("DEPRECATION")
+                lm.requestSingleUpdate(provider, listener, android.os.Looper.getMainLooper())
+                latch.await(12, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (e: Exception) { /* fall back to the last known one */ } finally { lm.removeUpdates(listener) }
+            fresh?.let { best = it }
+        }
+        val loc = best ?: throw ToolFailure("could not get a location fix: ask the user to step outside or turn Location on")
+        val place = try {
+            @Suppress("DEPRECATION")
+            android.location.Geocoder(context, Locale.getDefault()).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.let {
+                listOfNotNull(it.thoroughfare, it.subLocality, it.locality, it.adminArea, it.countryName).distinct().joinToString(", ")
+            }
+        } catch (e: Exception) { null }
+        val age = ((System.currentTimeMillis() - loc.time) / 60_000).coerceAtLeast(0)
+        return "The phone is ${if (place.isNullOrBlank()) "at" else "near $place ("}%.5f, %.5f${if (place.isNullOrBlank()) "" else ")"}, accurate to about ${loc.accuracy.roundToInt()} m, fix ${if (age < 1) "just now" else "$age min ago"}.".format(Locale.US, loc.latitude, loc.longitude)
     }
 
     override fun readClipboard(): String {
