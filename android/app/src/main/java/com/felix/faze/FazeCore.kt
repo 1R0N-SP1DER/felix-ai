@@ -1056,7 +1056,7 @@ class FazeCore(private val app: Application) : EngineListener {
         status = ""
     }
 
-    private fun stopLive(): Pair<String, Float?> {
+    private fun stopDictLive(): Pair<String, Float?> {
         val l = dictLive
         dictLive = null
         val out = Pair(l?.text().orEmpty(), l?.confidence())
@@ -1071,7 +1071,7 @@ class FazeCore(private val app: Application) : EngineListener {
     /** The tick of the dictation bar: stop recording and hand the words to [into] (the message box) instead of sending them. */
     fun finishDictation(into: (String) -> Unit) {
         if (!recording) return
-        val (heard, conf) = stopLive()
+        val (heard, conf) = stopDictLive()
         if (!recorderOn) { // Android only
             recording = false
             listenControl?.resume()
@@ -1329,7 +1329,7 @@ class FazeCore(private val app: Application) : EngineListener {
     fun cancelRecording() {
         if (!recording) return
         recording = false
-        stopLive()
+        stopDictLive()
         if (recorderOn) recorder.stop()
         recorderOn = false
         listenControl?.resume()
