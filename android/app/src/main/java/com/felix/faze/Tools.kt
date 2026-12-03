@@ -51,6 +51,11 @@ interface DeviceApi {
     fun mediaControl(action: String): String
     /** Recent notifications from any app (needs Notification access, which opens its Settings page the first time). */
     fun readNotifications(count: Int): String
+    fun setFlashlight(on: Boolean): String
+    /** off, priority, alarms or silent (needs Do Not Disturb access, which opens its Settings page the first time). */
+    fun setDnd(mode: String): String
+    /** 0 to 100 percent, or -1 for automatic (needs Modify system settings, which opens its Settings page the first time). */
+    fun setBrightness(percent: Int): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -186,6 +191,12 @@ class Tools(
             Param("action", "string", "play_pause, next, previous or stop")))
         out.put(tool("read_notifications", "Call this for 'what notifications do I have', 'did anyone message me on WhatsApp', 'what did that notification say'. Lists the most recent notifications from all apps. The first time, the user must switch on Notification access for Faze: this opens that page for them.",
             Param("count", "integer", "how many, 1 to 30")))
+        out.put(tool("set_flashlight", "Call this for 'turn on the flashlight', 'torch on/off'. Switches the phone's flashlight.",
+            Param("on", "boolean", "true for on, false for off")))
+        out.put(tool("set_dnd", "Call this for 'do not disturb', 'silence notifications', 'turn DND off'. mode is off, priority (only important), alarms (alarms only) or silent (total silence). The first time the user must switch on Do Not Disturb access for Faze: this opens that page for them.",
+            Param("mode", "string", "off, priority, alarms or silent")))
+        out.put(tool("set_brightness", "Call this for 'make the screen brighter/dimmer', 'brightness to 30%', 'auto brightness'. The first time the user must switch on Modify system settings for Faze: this opens that page for them.",
+            Param("percent", "integer", "0 to 100, or -1 for automatic brightness")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -323,6 +334,15 @@ class Tools(
                     if (a !in setOf("play_pause", "next", "previous", "stop")) fail("action must be play_pause, next, previous or stop") else ok(device.mediaControl(a))
                 }
                 "read_notifications" -> ok(device.readNotifications(if (args.has("count")) args.optInt("count", 10).coerceIn(1, 30) else 10))
+                "set_flashlight" -> ok(device.setFlashlight(flag(args)))
+                "set_dnd" -> {
+                    val m = args.optString("mode", "").trim().lowercase()
+                    if (m !in setOf("off", "priority", "alarms", "silent")) fail("mode must be off, priority, alarms or silent") else ok(device.setDnd(m))
+                }
+                "set_brightness" -> {
+                    val p = args.optInt("percent", Int.MIN_VALUE)
+                    if (p != -1 && p !in 0..100) fail("percent must be 0 to 100, or -1 for automatic") else ok(device.setBrightness(p))
+                }
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
                     val url = AppStore.link(app)
