@@ -37,6 +37,12 @@ interface DeviceApi {
     fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String): String
     /** Opens turn-by-turn navigation (mode: driving, walking, bicycling, transit) or just shows the place when show is true. */
     fun navigate(destination: String, mode: String, show: Boolean): String
+    /** Events from now over the next [days] days (asks for the Calendar permission the first time). */
+    fun readCalendar(days: Int): String
+    /** Phone numbers of the contacts whose name contains [name] (asks for the Contacts permission the first time). */
+    fun findContact(name: String): String
+    /** Where the phone is now, as a place name and coordinates (asks for the Location permission the first time). */
+    fun location(): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -159,6 +165,11 @@ class Tools(
             Param("title", "string", "event title"), Param("start", "string", "yyyy-MM-dd HH:mm"), Param("end", "string", "yyyy-MM-dd HH:mm or empty"), Param("location", "string", "place or empty"), Param("notes", "string", "details or empty")))
         out.put(tool("navigate", "Call this for directions, 'take me to', 'how do I get to', or 'show X on the map'. Opens Google Maps with turn-by-turn navigation to the place (or just the map when show is true). Pass the place name or address as the user said it.",
             Param("destination", "string", "place name or address"), Param("mode", "string", "driving, walking, bicycling or transit"), Param("show", "boolean", "true to only show it on the map instead of starting navigation")))
+        out.put(tool("read_calendar", "Call this for 'what is on my calendar', 'am I free tomorrow', 'when is my next meeting'. Lists the user's calendar events starting now. If the phone has not allowed it yet, this asks the user on screen.",
+            Param("days", "integer", "how many days ahead to look, 1 to 60")))
+        out.put(tool("find_contact", "Call this for 'what is Tunde's number', 'call Mum', 'text Ada'. Looks up contacts by name and returns their phone numbers; then use open_url with tel: or sms: to call or message. If the phone has not allowed it yet, this asks the user on screen.",
+            Param("name", "string", "part of the contact's name")))
+        out.put(tool("get_location", "Call this for 'where am I', 'near me', 'nearest', 'weather here', 'how far is X'. Returns the phone's current place and coordinates; then use search_web or navigate with the town. If the phone has not allowed it yet, this asks the user on screen."))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -283,6 +294,12 @@ class Tools(
                     val place = args.optString("destination", "").trim()
                     if (place.isEmpty()) fail("where to?") else ok(device.navigate(place, args.optString("mode", "driving").trim().lowercase(), args.optBoolean("show", false)))
                 }
+                "read_calendar" -> ok(device.readCalendar(if (args.has("days")) args.optInt("days", 7).coerceIn(1, 60) else 7))
+                "find_contact" -> {
+                    val n = args.optString("name", "").trim()
+                    if (n.isEmpty()) fail("whose number?") else ok(device.findContact(n))
+                }
+                "get_location" -> ok(device.location())
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
                     val url = AppStore.link(app)

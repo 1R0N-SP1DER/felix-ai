@@ -22,7 +22,7 @@ class ToolsTest {
     fun theSchemaListsEveryToolWithItsParameters() {
         assertEquals(
             listOf("get_current_datetime", "get_battery_status", "set_volume", "get_wifi_status", "read_clipboard", "write_clipboard", "vibrate",
-                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
+                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
             tools.names(),
         )
         val schema = tools.schema()
@@ -43,6 +43,16 @@ class ToolsTest {
         assertTrue(run("add_calendar_event", """{"title":"Dentist","start":"2026-12-05 14:30","end":"","location":"","notes":""}""").ok)
         assertTrue(run("navigate", """{"destination":"Ikeja City Mall","mode":"Walking","show":false}""").ok)
         assertEquals(listOf("alarm:6:45:gym:[2, 4]", "timer:90:", "event:Dentist:3600000", "nav:Ikeja City Mall:walking:false"), device.log)
+    }
+
+    @Test
+    fun calendarContactsAndLocationReachTheDevice() {
+        assertTrue(run("read_calendar", """{"days":500}""").ok)
+        assertTrue(run("read_calendar").ok)
+        assertTrue(run("find_contact", """{"name":" Tunde "}""").ok)
+        assertFalse(run("find_contact", """{"name":""}""").ok)
+        assertTrue(run("get_location").ok)
+        assertEquals(listOf("calendar:60", "calendar:7", "contact:Tunde", "location"), device.log)
     }
 
     @Test
