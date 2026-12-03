@@ -206,6 +206,63 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         return "The phone is ${if (place.isNullOrBlank()) "at" else "near $place ("}%.5f, %.5f${if (place.isNullOrBlank()) "" else ")"}, accurate to about ${loc.accuracy.roundToInt()} m, fix ${if (age < 1) "just now" else "$age min ago"}.".format(Locale.US, loc.latitude, loc.longitude)
     }
 
+    override fun readCallLog(count: Int): String {
+        need(listOf(android.Manifest.permission.READ_CALL_LOG), "Call log access")
+        val fmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
+        val lines = ArrayList<String>()
+        context.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI,
+            arrayOf(android.provider.CallLog.Calls.CACHED_NAME, android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION),
+            null, null, android.provider.CallLog.Calls.DATE + " DESC")?.use { c ->
+            while (c.moveToNext() && lines.size < count) {
+                val who = c.getString(0).orEmpty().ifBlank { c.getString(1).orEmpty().ifBlank { "unknown" } }
+                val kind = when (c.getInt(2)) {
+                    android.provider.CallLog.Calls.MISSED_TYPE -> "missed"
+                    android.provider.CallLog.Calls.OUTGOING_TYPE -> "outgoing"
+                    android.provider.CallLog.Calls.REJECTED_TYPE -> "rejected"
+                    else -> "incoming"
+                }
+                lines.add("$who, $kind, ${fmt.format(Date(c.getLong(3)))}" + if (c.getLong(4) > 0) ", ${c.getLong(4)} s" else "")
+            }
+        }
+        return if (lines.isEmpty()) "The call log is empty." else lines.joinToString("\n")
+    }
+
+    override fun readSms(count: Int, from: String): String {
+        need(listOf(android.Manifest.permission.READ_SMS), "SMS access")
+        val fmt = SimpleDateFormat("EEE d MMM HH:mm", Locale.getDefault())
+        val lines = ArrayList<String>()
+        context.contentResolver.query(Uri.parse("content://sms/inbox"), arrayOf("address", "body", "date"),
+            if (from.isEmpty()) null else "address LIKE ?", if (from.isEmpty()) null else arrayOf("%$from%"), "date DESC")?.use { c ->
+            while (c.moveToNext() && lines.size < count) lines.add("${c.getString(0).orEmpty()} (${fmt.format(Date(c.getLong(2)))}): ${c.getString(1).orEmpty().take(400)}")
+        }
+        return if (lines.isEmpty()) (if (from.isEmpty()) "No text messages." else "No texts from '$from'.") else lines.joinToString("\n")
+    }
+
+    override fun mediaControl(action: String): String {
+        val am = context.getSystemService(AudioManager::class.java) ?: throw ToolFailure("audio is not available")
+        val key = when (action) {
+            "next" -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous" -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            "stop" -> android.view.KeyEvent.KEYCODE_MEDIA_STOP
+            else -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+        }
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
+        am.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, key))
+        return "Sent $action to the player."
+    }
+
+    override fun readNotifications(count: Int): String {
+        val enabled = android.provider.Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty().contains(context.packageName)
+        if (!enabled) {
+            context.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            throw ToolFailure("Notification access is off. I opened its Settings page: tell the user to switch on Faze there, then ask again.")
+        }
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val list = NoteLog.recent(count)
+        return if (list.isEmpty()) "No notifications seen yet (only ones that arrive after access was switched on, plus what is in the shade)."
+        else list.joinToString("\n") { "${it.app} ${fmt.format(Date(it.time))}: " + listOf(it.title, it.text).filter { t -> t.isNotBlank() }.joinToString(" - ") }
+    }
+
     override fun readClipboard(): String {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: throw ToolFailure("the clipboard is not available")
         val item = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
