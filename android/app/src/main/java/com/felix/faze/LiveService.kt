@@ -30,6 +30,23 @@ class LiveService : Service() {
         }
     }
 
+    private var cpu: android.os.PowerManager.WakeLock? = null
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
+
+    /** Keeps the processor and Wi-Fi awake while a conversation runs, so the connection is not cut when the screen goes off. */
+    private fun holdAwake() {
+        try {
+            if (cpu == null) cpu = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "faze:live").apply { setReferenceCounted(false); acquire(4 * 60 * 60_000L) }
+            if (wifi == null) wifi = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java).createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "faze:live").apply { setReferenceCounted(false); acquire() }
+        } catch (e: Exception) { /* a lock that cannot be taken is not worth stopping for */ }
+    }
+
+    private fun letSleep() {
+        try { cpu?.takeIf { it.isHeld }?.release() } catch (e: Exception) { }
+        try { wifi?.takeIf { it.isHeld }?.release() } catch (e: Exception) { }
+        cpu = null; wifi = null
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -45,6 +62,7 @@ class LiveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        holdAwake()
         if (bubble == null) bubble = BubbleWindow(this)
         if (!ticking) {
             ticking = true
@@ -83,6 +101,7 @@ class LiveService : Service() {
 
     override fun onDestroy() {
         ticking = false
+        letSleep()
         handler.removeCallbacks(tick)
         bubble?.hide()
         bubble = null
