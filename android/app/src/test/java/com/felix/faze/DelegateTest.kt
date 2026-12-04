@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DelegateTest {
-    private val keys = setOf("groq", "mistral", "gemini", "openrouter", "nvidia")
+    private val keys = setOf("groq", "sambanova", "gemini", "openrouter", "nvidia")
 
     @Test fun jobsAreOnePerLineWithListMarksDropped() {
         assertEquals(listOf("a", "b", "c"), DelegatePlan.split("- a\n2. b\n\n* c\n"))
@@ -26,9 +26,9 @@ class DelegateTest {
     }
 
     @Test fun aProviderOutOfAllowanceGoesLastAndNeverStartsAJob() {
-        val plan = DelegatePlan.order("research", keys, { it == "mistral" }, { "m-$it" }, 0)
-        assertEquals("mistral", plan.last().provider)
-        for (slot in 0..5) assertFalse(DelegatePlan.order("research", keys, { it == "mistral" }, { "m" }, slot).first().provider == "mistral")
+        val plan = DelegatePlan.order("research", keys, { it == "sambanova" }, { "m-$it" }, 0)
+        assertEquals("sambanova", plan.last().provider)
+        for (slot in 0..5) assertFalse(DelegatePlan.order("research", keys, { it == "sambanova" }, { "m" }, slot).first().provider == "sambanova")
     }
 
     @Test fun noKeysMeansNoHelpers() {

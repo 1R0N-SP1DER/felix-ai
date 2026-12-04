@@ -23,12 +23,12 @@ class SubTools(private val inner: ToolRunner, private val allowed: Set<String>) 
 object DelegatePlan {
     const val MAX_JOBS = 4
 
-    /** The biggest free allowance first for lookups (NVIDIA); the fastest first for short answers (Groq). Mistral is last: its free plan locks most models. */
-    private val research = listOf("nvidia", "gemini", "groq", "openrouter", "mistral")
-    private val quick = listOf("groq", "nvidia", "gemini", "openrouter", "mistral")
+    /** The biggest free allowance first for lookups (NVIDIA); the fastest first for short answers (Groq). SambaNova and LLM7 are last: small pooled allowances. */
+    private val research = listOf("nvidia", "gemini", "groq", "openrouter", "sambanova", "llm7")
+    private val quick = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova", "llm7")
 
     /** Planning wants the smartest model with a daily allowance big enough to plan every task. */
-    private val think = listOf("groq", "nvidia", "gemini", "openrouter", "mistral")
+    private val think = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova", "llm7")
 
     /** The job list from the model's text: one per line, list marks and numbering dropped, at most [MAX_JOBS]. */
     fun split(tasks: String): List<String> =
@@ -66,7 +66,7 @@ class Delegates(
             Thread {
                 out[i] = try {
                     val attempts = plan(kind, i)
-                    if (attempts.isEmpty()) throw ToolFailure("no helper model has a key (add Mistral, Groq or Gemini in Settings)")
+                    if (attempts.isEmpty()) throw ToolFailure("no helper model has a key (add Groq, Gemini or NVIDIA in Settings)")
                     log("helper ${i + 1} on ${attempts.first().provider}: ${job.take(80)}")
                     val agent = Agent(chat(attempts), helperTools, maxRounds = 3)
                     agent.run(attempts.first().model, SYSTEM, listOf("user" to job), AgentEvents({}, {}, { _, _ -> }), { false }).trim()
@@ -90,7 +90,7 @@ class Delegates(
     fun planRoute(goal: String, toolNames: List<String>): String {
         if (goal.isBlank()) throw ToolFailure("say what the goal is")
         val attempts = plan("think", 0)
-        if (attempts.isEmpty()) throw ToolFailure("no planner model has a key (add Groq, Gemini or Mistral in Settings)")
+        if (attempts.isEmpty()) throw ToolFailure("no planner model has a key (add Groq, Gemini or NVIDIA in Settings)")
         log("planner on ${attempts.first().provider}: ${goal.take(80)}")
         val system = PLANNER + "\nTools the assistant has: " + toolNames.joinToString(", ") + "\n" + Persona.ROUTE
         return Agent(chat(attempts), helperTools, maxRounds = 2)
