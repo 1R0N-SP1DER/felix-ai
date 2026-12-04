@@ -219,6 +219,8 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
     private var trail: FrameLayout? = null
     private var trailGlyph: GlyphView? = null
     private var bars: OverlayBarsView? = null
+    private var heardView: TextView? = null
+    private var transcribingLabel: TextView? = null
     private var shown = ""
     private var approvalId = 0L
     private var startedHere = false
@@ -284,6 +286,8 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
 
         val st = TextView(context).apply { setTextColor(Ink.dim); textSize = 12f; setPadding(dp(8), 0, dp(8), dp(4)); visibility = View.GONE }
         panel.addView(st)
+        val hd = TextView(context).apply { setTextColor(Ink.blue); textSize = 13f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.START; setPadding(dp(14), 0, dp(14), dp(6)); visibility = View.GONE }
+        panel.addView(hd)
 
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -347,6 +351,8 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
         pill.addView(et, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         val bv = OverlayBarsView(context).apply { visibility = View.GONE }
         pill.addView(bv, LinearLayout.LayoutParams(0, dp(30), 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
+        val tl = TextView(context).apply { text = "Transcribing…"; setTextColor(Ink.dim); textSize = 15f; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(8), 0); visibility = View.GONE }
+        pill.addView(tl, LinearLayout.LayoutParams(0, dp(30), 1f).apply { leftMargin = dp(8); rightMargin = dp(8) })
         val mg = GlyphView(context, GlyphView.Kind.MIC).apply { ink = 0xFFFFFFFF.toInt() }
         val mb = roundButton(mg, Ink.blue) { doMic() }
         pill.addView(mb, LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(4) })
@@ -383,7 +389,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
             core.reportStatus("couldn't open the overlay: ${e.message ?: e.javaClass.simpleName}")
             return false
         }
-        root = frame; params = p; status = st; reply = body; replyCard = card; scroll = sc; bars = bv
+        root = frame; params = p; status = st; heardView = hd; transcribingLabel = tl; reply = body; replyCard = card; scroll = sc; bars = bv
         core.overlayUp = true
         core.dictateSink = { text -> appendToBox(text) }
         startedHere = false
@@ -630,9 +636,14 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
         val micOn = core.voiceOn
         val heard = PillState.heard(core.hearingSpeech(), core.micLevel, core.speaking)
         val listening = mode.listening(micOn, heard, now)
-        edit?.visibility = if (listening) View.GONE else View.VISIBLE
-        bars?.visibility = if (listening) View.VISIBLE else View.GONE
-        trail?.visibility = if (listening) View.GONE else View.VISIBLE
+        val transcribing = core.voiceTranscribing
+        val heardLine = core.voiceHeard
+        heardView?.text = heardLine
+        heardView?.visibility = if (heardLine.isNotEmpty() && (listening || transcribing)) View.VISIBLE else View.GONE
+        edit?.visibility = if (listening || transcribing) View.GONE else View.VISIBLE
+        bars?.visibility = if (listening && !transcribing) View.VISIBLE else View.GONE
+        transcribingLabel?.visibility = if (transcribing) View.VISIBLE else View.GONE
+        trail?.visibility = if (listening || transcribing) View.GONE else View.VISIBLE
         bars?.level = if (core.speaking) core.outLevel else core.micLevel
         micGlyph?.slashed = !micOn
         micBtn?.background = circle(if (micOn) Ink.blue else Ink.surface2)
@@ -668,7 +679,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
             // already gone
         }
         root = null; params = null; status = null; reply = null; replyCard = null; scroll = null
-        approvalBox = null; approvalText = null; edit = null; plus = null; micBtn = null; micGlyph = null; trail = null; trailGlyph = null; bars = null
+        approvalBox = null; approvalText = null; edit = null; plus = null; micBtn = null; micGlyph = null; trail = null; trailGlyph = null; bars = null; heardView = null; transcribingLabel = null
         host?.finish()
     }
 }

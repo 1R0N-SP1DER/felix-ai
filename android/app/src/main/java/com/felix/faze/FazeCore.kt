@@ -468,6 +468,32 @@ class FazeCore(private val app: Application) : EngineListener {
     /** Voice chat (you talk, Whisper listens, the chat answers aloud): whether it is on, and its one-line state for Settings. */
     var voiceOn by mutableStateOf(false)
     var voiceState by mutableStateOf("")
+
+    /** What Android's recogniser has heard of the phrase being spoken in voice chat: small live text over the listening bar. */
+    var voiceHeard by mutableStateOf("")
+        private set
+
+    /** Voice chat has the whole phrase and is turning it into text (Whisper checking Android's words). */
+    val voiceTranscribing: Boolean get() = voiceOn && voiceState == "Transcribing…"
+
+    private var voiceDraft: LiveDictation? = null
+
+    private fun startVoiceDraft() {
+        if (!voiceOn || voiceDraft != null) return
+        val androidOk = android.speech.SpeechRecognizer.isRecognitionAvailable(app)
+        if (!DictationEngine.plan(settings.dictationEngine, androidOk, true).first) return
+        val l = LiveDictation(app, { text -> main.post { if (voiceDraft != null) voiceHeard = text } }, { }, { })
+        voiceDraft = l
+        if (l.start() != null) voiceDraft = null
+    }
+
+    /** Stops the live recogniser and returns what it heard and how sure it was. Safe from any thread. */
+    private fun takeVoiceDraft(): Pair<String, Float?> {
+        val l = voiceDraft
+        val out = Pair(l?.text().orEmpty(), l?.confidence())
+        main.post { voiceDraft?.stop(); voiceDraft = null }
+        return out
+    }
     @Volatile private var voiceLoop: VoiceLoop? = null
     @Volatile private var androidListener: AndroidListener? = null
     @Volatile private var nextAloud = false // the reply to a spoken message is read out; the reply to a typed one is not
@@ -1166,11 +1192,21 @@ class FazeCore(private val app: Application) : EngineListener {
         liveStarter.execute {
             listenControl?.pause()
             val host = object : VoiceHost {
-                override fun transcribe(wav: ByteArray): String = try {
-                    stt.transcribe(wav)
-                } catch (e: Exception) {
-                    main.post { fallBackToAndroid() } // Groq is down or refused: carry on with Android's recogniser
-                    throw e
+                override fun speechStarted() { main.post { startVoiceDraft() } }
+                override fun transcribe(wav: ByteArray): String {
+                    val (heard, conf) = takeVoiceDraft()
+                    try {
+                        val r = stt.transcribeDetailed(wav)
+                        return DictationMerge.choose(heard, conf, r.text, r.avgLogprob)
+                    } catch (e: Exception) {
+                        if (e is SttError && heard.isNotBlank() && settings.groqKey.isNotBlank() && !(e.message ?: "").contains("key")) {
+                            return heard // Whisper could not be reached this time: Android's words will do
+                        }
+                        main.post { fallBackToAndroid() } // Groq is down or refused: carry on with Android's recogniser
+                        throw e
+                    } finally {
+                        main.post { voiceHeard = "" }
+                    }
                 }
                 override fun takeDictation(text: String): Boolean = takeVoiceDictation(text)
                 override fun ask(text: String) { main.post { sendWhenFree(text) } }
