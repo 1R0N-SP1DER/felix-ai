@@ -22,7 +22,7 @@ class ToolsTest {
     fun theSchemaListsEveryToolWithItsParameters() {
         assertEquals(
             listOf("get_current_datetime", "get_battery_status", "set_volume", "get_wifi_status", "read_clipboard", "write_clipboard", "vibrate",
-                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "set_flashlight", "set_dnd", "set_brightness", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
+                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "set_flashlight", "set_dnd", "set_brightness", "call_phone", "send_sms", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
             tools.names(),
         )
         val schema = tools.schema()
@@ -75,6 +75,15 @@ class ToolsTest {
         assertFalse(run("set_brightness", """{"percent":150}""").ok)
         assertFalse(run("set_brightness").ok)
         assertEquals(listOf("torch:true", "dnd:alarms", "bright:30", "bright:-1"), device.log)
+    }
+
+    @Test
+    fun callingAndTextingNeedARealNumber() {
+        assertTrue(run("call_phone", """{"number":"+234 801 234 5678","name":"Mum"}""").ok)
+        assertTrue(run("send_sms", """{"number":"0801-234-5678","message":"on my way"}""").ok)
+        assertFalse(run("call_phone", """{"number":"Mum"}""").ok)
+        assertFalse(run("send_sms", """{"number":"0801","message":" "}""").ok)
+        assertEquals(listOf("call:+2348012345678", "sms:08012345678:on my way"), device.log)
     }
 
     @Test

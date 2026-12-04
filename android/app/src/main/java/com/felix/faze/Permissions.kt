@@ -30,6 +30,8 @@ object PermissionPolicy {
         "set_flashlight" to Tier.SAFE,
         "set_dnd" to Tier.SAFE,
         "set_brightness" to Tier.SAFE,
+        "call_phone" to Tier.CONFIRM,
+        "send_sms" to Tier.CONFIRM,
         "set_alarm" to Tier.SAFE,
         "set_timer" to Tier.SAFE,
         "add_calendar_event" to Tier.SAFE,
@@ -109,6 +111,8 @@ object PermissionPolicy {
         "look_at_screen" -> "Take a screenshot and send it to the vision model" + (args.optString("question", "").trim().let { if (it.isEmpty()) "" else ": " + it.replace('\n', ' ').take(100) })
         "write_clipboard" -> "Put this on your clipboard: " + args.optString("text", "").replace('\n', ' ').take(80)
         "remember" -> "Remember this" + (args.optString("category", "").trim().let { if (it.isEmpty()) "" else " [$it]" }) + ": " + args.optString("fact", "").replace('\n', ' ').take(120)
+        "call_phone" -> "Call " + args.optString("name", "").trim().let { if (it.isEmpty()) "" else "$it, " } + args.optString("number", "")
+        "send_sms" -> "Text " + args.optString("name", "").trim().let { if (it.isEmpty()) "" else "$it, " } + args.optString("number", "") + ": \"" + args.optString("message", "").replace('\n', ' ').take(160) + "\""
         "create_tool" -> "Create the tool ${args.optString("name")}${powersOf(args).let { if (it.isEmpty()) "" else " (powers: $it)" }}: ${args.optString("description").replace('\n', ' ').take(120)}"
         else -> tool
     }
