@@ -22,7 +22,7 @@ class ToolsTest {
     fun theSchemaListsEveryToolWithItsParameters() {
         assertEquals(
             listOf("get_current_datetime", "get_battery_status", "set_volume", "get_wifi_status", "read_clipboard", "write_clipboard", "vibrate",
-                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
+                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "set_flashlight", "set_dnd", "set_brightness", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
             tools.names(),
         )
         val schema = tools.schema()
@@ -63,6 +63,18 @@ class ToolsTest {
         assertFalse(run("media_control", """{"action":"explode"}""").ok)
         assertTrue(run("read_notifications", """{"count":5}""").ok)
         assertEquals(listOf("calls:10", "sms:20:bank", "media:next", "notes:5"), device.log)
+    }
+
+    @Test
+    fun flashlightDndAndBrightnessReachTheDevice() {
+        assertTrue(run("set_flashlight", """{"enabled":true}""").ok)
+        assertTrue(run("set_dnd", """{"mode":"Alarms"}""").ok)
+        assertFalse(run("set_dnd", """{"mode":"loud"}""").ok)
+        assertTrue(run("set_brightness", """{"percent":30}""").ok)
+        assertTrue(run("set_brightness", """{"percent":-1}""").ok)
+        assertFalse(run("set_brightness", """{"percent":150}""").ok)
+        assertFalse(run("set_brightness").ok)
+        assertEquals(listOf("torch:true", "dnd:alarms", "bright:30", "bright:-1"), device.log)
     }
 
     @Test
