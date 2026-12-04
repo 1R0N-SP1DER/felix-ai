@@ -1247,6 +1247,7 @@ class FazeCore(private val app: Application) : EngineListener {
     }
 
     private fun liveEnded() {
+        liveWanted = false
         stopShare()
         liveOn = false
         live = null
@@ -1290,14 +1291,38 @@ class FazeCore(private val app: Application) : EngineListener {
         shareMode = ShareMode.NONE
     }
 
+    /** True from the moment live mode is started until the person stops it: a dropped connection is then retried, not given up on. */
+    private val LIVE_RETRIES = 6
+    @Volatile private var liveWanted = false
+    private var liveRetries = 0
+
+    /** The connection dropped (Android paused the network, Gemini ended the session, a long idle...). Come back on our own unless the person stopped it. */
+    private fun liveDropped() {
+        live = null
+        if (liveWanted && liveRetries < LIVE_RETRIES) {
+            liveRetries++
+            liveState = "Reconnecting… ($liveRetries)"
+            main.postDelayed({ if (liveWanted && live == null) connectLive() }, minOf(1500L * liveRetries, 8000L))
+        } else {
+            liveWanted = false
+            liveEnded()
+        }
+    }
+
     /** Starts live mode. The wake-word listener is paused meanwhile (one microphone). The outcome shows in [liveState]. */
     fun startLive() {
-        if (live != null) return
+        if (live != null || liveWanted) return
         if (settings.geminiKey.isEmpty()) { liveState = "Live mode needs a Gemini key"; return }
+        liveWanted = true
+        liveRetries = 0
         liveOn = true
         micMuted = false
         liveState = "Connecting…"
         startLiveService()
+        connectLive()
+    }
+
+    private fun connectLive() {
         liveStarter.execute {
             listenControl?.pause()
             val schema = liveTools.schema()
@@ -1312,16 +1337,17 @@ class FazeCore(private val app: Application) : EngineListener {
                         if (text.startsWith("Live mode could not") || text.startsWith("Live mode ended")) status = text
                     }
                 }, { _, _ -> },
-                { main.post { liveEnded() } },
+                { main.post { liveDropped() } },
                 { !headphonesConnected(app) },
             )
             live = session
-            if (session.start() != null) main.post { liveEnded() }
+            if (session.start() == null) liveRetries = 0 else main.post { liveDropped() }
         }
     }
 
     fun stopLive() {
-        val s = live ?: return
+        liveWanted = false
+        val s = live ?: run { main.post { if (liveOn) liveEnded() }; return }
         liveStarter.execute { s.stop() }
     }
 

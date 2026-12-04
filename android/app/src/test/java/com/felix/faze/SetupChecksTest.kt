@@ -24,8 +24,8 @@ class SetupChecksTest {
 class SetupPhoneChecksTest {
     @org.junit.Test
     fun phoneItemsListEveryToolPermissionAndSummarise() {
-        val some = SetupChecks.phone(true, false, true, false, false, false, true, false)
-        org.junit.Assert.assertEquals(listOf("calendar", "contacts", "location", "calls", "sms", "notifications", "dnd", "write"), some.map { it.id })
-        org.junit.Assert.assertEquals("3 of 8 ready", SetupChecks.summary(some))
+        val some = SetupChecks.phone(true, false, true, false, false, false, true, false, false)
+        org.junit.Assert.assertEquals(listOf("calendar", "contacts", "location", "calls", "sms", "notifications", "dnd", "write", "battery"), some.map { it.id })
+        org.junit.Assert.assertEquals("3 of 9 ready", SetupChecks.summary(some))
     }
 }

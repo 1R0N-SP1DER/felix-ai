@@ -51,7 +51,7 @@ object SetupChecks {
     )
 
     /** What Faze's phone tools need on top of the above: each is on or off with one tap to fix. */
-    fun phone(calendar: Boolean, contacts: Boolean, location: Boolean, calls: Boolean, sms: Boolean, notifications: Boolean, dnd: Boolean, writeSettings: Boolean): List<SetupItem> = listOf(
+    fun phone(calendar: Boolean, contacts: Boolean, location: Boolean, calls: Boolean, sms: Boolean, notifications: Boolean, dnd: Boolean, writeSettings: Boolean, battery: Boolean = true): List<SetupItem> = listOf(
         SetupItem("calendar", "Calendar", "what is on my calendar, am I free", calendar),
         SetupItem("contacts", "Contacts", "phone numbers by name, calling and texting people", contacts),
         SetupItem("location", "Location", "near me, where am I, weather here", location),
@@ -60,6 +60,7 @@ object SetupChecks {
         SetupItem("notifications", "Notification access", "reading notifications from WhatsApp and other apps", notifications),
         SetupItem("dnd", "Do Not Disturb access", "turning Do Not Disturb on and off", dnd),
         SetupItem("write", "Modify system settings", "changing brightness", writeSettings),
+        SetupItem("battery", "Battery: unrestricted", "live mode and the bubble staying alive when you leave the app", battery),
     )
 
     /** "3 of 5 ready", or a plain all-set line. */
@@ -110,6 +111,7 @@ fun SetupCard() {
                         "sms" -> phoneAsk.launch(arrayOf(Manifest.permission.READ_SMS))
                         "notifications" -> open(context, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
                         "dnd" -> open(context, Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        "battery" -> open(context, Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + context.packageName)))
                         "write" -> open(context, Intent(AndroidSettings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
                     }
                 }.padding(8.dp))
@@ -134,6 +136,7 @@ private fun phoneState(c: Context): List<SetupItem> {
         notifications = AndroidSettings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().contains(c.packageName),
         dnd = nm?.isNotificationPolicyAccessGranted == true,
         writeSettings = AndroidSettings.System.canWrite(c),
+        battery = c.getSystemService(android.os.PowerManager::class.java)?.isIgnoringBatteryOptimizations(c.packageName) == true,
     )
 }
 
