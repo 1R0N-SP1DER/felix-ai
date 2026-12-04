@@ -574,6 +574,15 @@ private fun AdvancedTab(core: FazeCore) {
     var note by remember { mutableStateOf("") }
     val main = remember { Handler(Looper.getMainLooper()) }
 
+    SettingsCard("Providers") {
+        val list = listOf("gemini", "groq", "openrouter") + OpenAiProviders.all.keys
+        for ((i, id) in list.withIndex()) {
+            var on by remember { mutableStateOf(s.providerOn(id)) }
+            SettingRow(ModelSheet.label(id), if (i == 0) "Switch off the ones you do not want. They disappear from the model list and Auto never uses them." else "", last = i == list.lastIndex) {
+                FazeSwitch(on, { on = it; s.setProviderOn(id, it); if (!it && s.provider == id) s.provider = "auto" })
+            }
+        }
+    }
     SettingsCard("FAZE") {
         SettingRow("Groq key") { FieldBox(groq, true, Modifier.widthIn(max = 190.dp)) { groq = it; s.groqKey = it } }
         SettingRow("Gemini key") { FieldBox(gemini, true, Modifier.widthIn(max = 190.dp)) { gemini = it; s.geminiKey = it } }

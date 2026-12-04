@@ -23,6 +23,9 @@ object ModelSheet {
         else ModelRow(id, name, NOT_YET, "", false)
     }
 
+    /** The rows to show: Auto and Offline always, an online provider only while it is switched on in Settings. */
+    fun shown(rows: List<ModelRow>, on: (String) -> Boolean): List<ModelRow> = rows.filter { it.id == "auto" || it.id == "offline" || on(it.id) }
+
     /** Thinking can't be set for online models (same rule and words as the web page). */
     fun thinkEnabled(mode: String): Boolean = mode != "lfm" && mode != "groq" && mode != "openrouter" && mode != "offline" && mode != "pc" && mode !in OpenAiProviders.all
 
