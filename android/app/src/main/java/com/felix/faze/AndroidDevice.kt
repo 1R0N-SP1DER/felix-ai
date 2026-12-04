@@ -263,6 +263,44 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         else list.joinToString("\n") { "${it.app} ${fmt.format(Date(it.time))}: " + listOf(it.title, it.text).filter { t -> t.isNotBlank() }.joinToString(" - ") }
     }
 
+    override fun setFlashlight(on: Boolean): String {
+        val cm = context.getSystemService(android.hardware.camera2.CameraManager::class.java) ?: throw ToolFailure("this phone has no flashlight")
+        val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            ?: throw ToolFailure("this phone has no flashlight")
+        try { cm.setTorchMode(id, on) } catch (e: Exception) { throw ToolFailure("the flashlight is busy (another app is using the camera)") }
+        return "Flashlight is ${if (on) "on" else "off"}."
+    }
+
+    override fun setDnd(mode: String): String {
+        val nm = context.getSystemService(android.app.NotificationManager::class.java) ?: throw ToolFailure("notifications are not available")
+        if (!nm.isNotificationPolicyAccessGranted) {
+            context.startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            throw ToolFailure("Do Not Disturb access is off. I opened its Settings page: tell the user to switch on Faze there, then ask again.")
+        }
+        nm.setInterruptionFilter(when (mode) {
+            "priority" -> android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            "alarms" -> android.app.NotificationManager.INTERRUPTION_FILTER_ALARMS
+            "silent" -> android.app.NotificationManager.INTERRUPTION_FILTER_NONE
+            else -> android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+        })
+        return if (mode == "off") "Do Not Disturb is off." else "Do Not Disturb is on ($mode)."
+    }
+
+    override fun setBrightness(percent: Int): String {
+        if (!android.provider.Settings.System.canWrite(context)) {
+            context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            throw ToolFailure("Modify system settings is off. I opened its Settings page: tell the user to switch on Faze there, then ask again.")
+        }
+        val r = context.contentResolver
+        if (percent < 0) {
+            android.provider.Settings.System.putInt(r, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC)
+            return "Brightness is automatic."
+        }
+        android.provider.Settings.System.putInt(r, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+        android.provider.Settings.System.putInt(r, android.provider.Settings.System.SCREEN_BRIGHTNESS, (percent * 255 / 100).coerceIn(1, 255))
+        return "Brightness set to $percent%."
+    }
+
     override fun readClipboard(): String {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: throw ToolFailure("the clipboard is not available")
         val item = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)

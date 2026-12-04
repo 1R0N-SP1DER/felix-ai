@@ -50,6 +50,18 @@ object SetupChecks {
         SetupItem("termux", "Termux commands", if (termuxInstalled) "starting offline models without root" else "starting offline models without root (Termux is not installed)", termuxInstalled && termuxAllowed),
     )
 
+    /** What Faze's phone tools need on top of the above: each is on or off with one tap to fix. */
+    fun phone(calendar: Boolean, contacts: Boolean, location: Boolean, calls: Boolean, sms: Boolean, notifications: Boolean, dnd: Boolean, writeSettings: Boolean): List<SetupItem> = listOf(
+        SetupItem("calendar", "Calendar", "what is on my calendar, am I free", calendar),
+        SetupItem("contacts", "Contacts", "phone numbers by name, calling and texting people", contacts),
+        SetupItem("location", "Location", "near me, where am I, weather here", location),
+        SetupItem("calls", "Call log", "who called me, missed calls", calls),
+        SetupItem("sms", "Text messages", "reading texts and codes", sms),
+        SetupItem("notifications", "Notification access", "reading notifications from WhatsApp and other apps", notifications),
+        SetupItem("dnd", "Do Not Disturb access", "turning Do Not Disturb on and off", dnd),
+        SetupItem("write", "Modify system settings", "changing brightness", writeSettings),
+    )
+
     /** "3 of 5 ready", or a plain all-set line. */
     fun summary(items: List<SetupItem>): String {
         val n = items.count { it.ok }
@@ -73,7 +85,8 @@ fun SetupCard() {
         if (r.resultCode == android.app.Activity.RESULT_OK && d != null) ContextCompat.startForegroundService(context, Intent(context, SoundService::class.java).putExtra("code", r.resultCode).putExtra("data", d))
         tick++
     }
-    val items = remember(tick) { state(context) }
+    val phoneAsk = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tick++ }
+    val items = remember(tick) { state(context) + phoneState(context) }
     Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         Hint("With root none of this is needed. Without it, each of these unlocks something. " + SetupChecks.summary(items) + ".")
         for (i in items) {
@@ -90,6 +103,14 @@ fun SetupCard() {
                         "files" -> open(context, if (Build.VERSION.SDK_INT >= 30) Intent(AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + context.packageName)) else appSettings(context))
                         "mic" -> micAsk.launch(Manifest.permission.RECORD_AUDIO)
                         "termux" -> open(context, appSettings(context))
+                        "calendar" -> phoneAsk.launch(arrayOf(Manifest.permission.READ_CALENDAR))
+                        "contacts" -> phoneAsk.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+                        "location" -> phoneAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        "calls" -> phoneAsk.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+                        "sms" -> phoneAsk.launch(arrayOf(Manifest.permission.READ_SMS))
+                        "notifications" -> open(context, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+                        "dnd" -> open(context, Intent(AndroidSettings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        "write" -> open(context, Intent(AndroidSettings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
                     }
                 }.padding(8.dp))
             }
@@ -100,6 +121,21 @@ fun SetupCard() {
 private fun appSettings(c: Context) = Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
 
 private fun open(c: Context, i: Intent) { try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
+
+private fun phoneState(c: Context): List<SetupItem> {
+    fun has(p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    val nm = c.getSystemService(android.app.NotificationManager::class.java)
+    return SetupChecks.phone(
+        calendar = has(Manifest.permission.READ_CALENDAR),
+        contacts = has(Manifest.permission.READ_CONTACTS),
+        location = has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION),
+        calls = has(Manifest.permission.READ_CALL_LOG),
+        sms = has(Manifest.permission.READ_SMS),
+        notifications = AndroidSettings.Secure.getString(c.contentResolver, "enabled_notification_listeners").orEmpty().contains(c.packageName),
+        dnd = nm?.isNotificationPolicyAccessGranted == true,
+        writeSettings = AndroidSettings.System.canWrite(c),
+    )
+}
 
 private fun state(c: Context): List<SetupItem> = SetupChecks.items(
     accessibility = a11yEnabled(c),
