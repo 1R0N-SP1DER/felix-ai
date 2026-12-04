@@ -192,7 +192,7 @@ class Tools(
         out.put(tool("read_notifications", "Call this for 'what notifications do I have', 'did anyone message me on WhatsApp', 'what did that notification say'. Lists the most recent notifications from all apps. The first time, the user must switch on Notification access for Faze: this opens that page for them.",
             Param("count", "integer", "how many, 1 to 30")))
         out.put(tool("set_flashlight", "Call this for 'turn on the flashlight', 'torch on/off'. Switches the phone's flashlight.",
-            Param("on", "boolean", "true for on, false for off")))
+            Param("enabled", "boolean", "true for on, false for off")))
         out.put(tool("set_dnd", "Call this for 'do not disturb', 'silence notifications', 'turn DND off'. mode is off, priority (only important), alarms (alarms only) or silent (total silence). The first time the user must switch on Do Not Disturb access for Faze: this opens that page for them.",
             Param("mode", "string", "off, priority, alarms or silent")))
         out.put(tool("set_brightness", "Call this for 'make the screen brighter/dimmer', 'brightness to 30%', 'auto brightness'. The first time the user must switch on Modify system settings for Faze: this opens that page for them.",

@@ -67,7 +67,7 @@ class ToolsTest {
 
     @Test
     fun flashlightDndAndBrightnessReachTheDevice() {
-        assertTrue(run("set_flashlight", """{"on":true}""").ok)
+        assertTrue(run("set_flashlight", """{"enabled":true}""").ok)
         assertTrue(run("set_dnd", """{"mode":"Alarms"}""").ok)
         assertFalse(run("set_dnd", """{"mode":"loud"}""").ok)
         assertTrue(run("set_brightness", """{"percent":30}""").ok)
