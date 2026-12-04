@@ -31,6 +31,9 @@ interface VoiceHost {
     /** The text goes into a text field to be edited instead of being sent (the person pressed the mic while talking). True when it was taken. */
     fun takeDictation(text: String): Boolean = false
 
+    /** The person has just started saying something (called once per phrase; must not block). */
+    fun speechStarted() {}
+
     /** True when the person can talk over the reply without the mic hearing the phone itself (headphones). */
     fun bargeIn(): Boolean
 }
@@ -196,7 +199,7 @@ class VoiceLoop(
 
     /** The first loud frame brings the moments just before it, so the start of a word is not cut off. */
     private fun keep(pcm: ByteArray) {
-        if (!capturing) { capturing = true; for (f in preRoll) clip.write(f) } else clip.write(pcm)
+        if (!capturing) { capturing = true; for (f in preRoll) clip.write(f); host.speechStarted() } else clip.write(pcm)
     }
 
     private fun resetCapture() {
