@@ -56,6 +56,10 @@ interface DeviceApi {
     fun setDnd(mode: String): String
     /** 0 to 100 percent, or -1 for automatic (needs Modify system settings, which opens its Settings page the first time). */
     fun setBrightness(percent: Int): String
+    /** Starts a phone call to [number] right away (asks for the Phone permission the first time). */
+    fun callNumber(number: String): String
+    /** Sends a text message (asks for the SMS permission the first time). */
+    fun sendSms(to: String, message: String): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -197,6 +201,10 @@ class Tools(
             Param("mode", "string", "off, priority, alarms or silent")))
         out.put(tool("set_brightness", "Call this for 'make the screen brighter/dimmer', 'brightness to 30%', 'auto brightness'. The first time the user must switch on Modify system settings for Faze: this opens that page for them.",
             Param("percent", "integer", "0 to 100, or -1 for automatic brightness")))
+        out.put(tool("call_phone", "Call this for 'call Mum', 'ring Tunde'. Starts a phone call right away to a phone number: find the number with find_contact first if the user gave a name. The user is asked to confirm before it dials.",
+            Param("number", "string", "the phone number, e.g. +2348012345678"), Param("name", "string", "who it is, for the confirmation, or an empty string")))
+        out.put(tool("send_sms", "Call this for 'text Ada that I'm late'. Sends a text message right away to a phone number: find the number with find_contact first if the user gave a name. The user is asked to confirm the exact message before it is sent.",
+            Param("number", "string", "the phone number"), Param("message", "string", "the text to send"), Param("name", "string", "who it is, for the confirmation, or an empty string")))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -342,6 +350,17 @@ class Tools(
                 "set_brightness" -> {
                     val p = args.optInt("percent", Int.MIN_VALUE)
                     if (p != -1 && p !in 0..100) fail("percent must be 0 to 100, or -1 for automatic") else ok(device.setBrightness(p))
+                }
+                "call_phone" -> {
+                    val n = args.optString("number", "").trim()
+                    if (!Regex("^\\+?[0-9 ()-]{3,20}$").matches(n)) fail("that is not a phone number") else ok(device.callNumber(n.replace(Regex("[ ()-]"), "")))
+                }
+                "send_sms" -> {
+                    val n = args.optString("number", "").trim()
+                    val m = args.optString("message", "").trim()
+                    if (!Regex("^\\+?[0-9 ()-]{3,20}$").matches(n)) fail("that is not a phone number")
+                    else if (m.isEmpty()) fail("what should the message say?")
+                    else ok(device.sendSms(n.replace(Regex("[ ()-]"), ""), m))
                 }
                 "install_app" -> {
                     val app = args.optString("app", "").trim()

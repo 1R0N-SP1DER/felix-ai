@@ -301,6 +301,22 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         return "Brightness set to $percent%."
     }
 
+    override fun callNumber(number: String): String {
+        need(listOf(android.Manifest.permission.CALL_PHONE), "Phone access")
+        launch(Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(number))), "make calls")
+        return "Calling $number."
+    }
+
+    override fun sendSms(to: String, message: String): String {
+        need(listOf(android.Manifest.permission.SEND_SMS), "SMS sending")
+        val sms = context.getSystemService(android.telephony.SmsManager::class.java) ?: throw ToolFailure("this phone cannot send texts")
+        val parts = sms.divideMessage(message)
+        try {
+            if (parts.size > 1) sms.sendMultipartTextMessage(to, null, parts, null, null) else sms.sendTextMessage(to, null, message, null, null)
+        } catch (e: Exception) { throw ToolFailure("the text could not be sent: ${e.message ?: e.javaClass.simpleName}") }
+        return "Text sent to $to."
+    }
+
     override fun readClipboard(): String {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: throw ToolFailure("the clipboard is not available")
         val item = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
