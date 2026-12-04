@@ -97,7 +97,7 @@ class AndroidDevice(private val context: Context) : DeviceApi {
 
     private fun launch(intent: Intent, what: String): String {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { context.startActivity(intent) } catch (e: android.content.ActivityNotFoundException) { throw ToolFailure("no app on this phone can $what") }
+        try { context.startActivity(intent) } catch (e: android.content.ActivityNotFoundException) { throw ToolFailure("no app on this phone can $what") } catch (e: SecurityException) { throw ToolFailure("Android did not let Faze $what: ${e.message ?: "permission denied"}") }
         return ""
     }
 
@@ -315,6 +315,19 @@ class AndroidDevice(private val context: Context) : DeviceApi {
             if (parts.size > 1) sms.sendMultipartTextMessage(to, null, parts, null, null) else sms.sendTextMessage(to, null, message, null, null)
         } catch (e: Exception) { throw ToolFailure("the text could not be sent: ${e.message ?: e.javaClass.simpleName}") }
         return "Text sent to $to."
+    }
+
+    override fun stopAlarm(snooze: Boolean): String {
+        val i = Intent(if (snooze) AlarmClock.ACTION_SNOOZE_ALARM else AlarmClock.ACTION_DISMISS_ALARM)
+        if (!snooze) i.putExtra(AlarmClock.EXTRA_ALARM_SEARCH_MODE, AlarmClock.ALARM_SEARCH_MODE_NEXT)
+        launch(i, "stop alarms")
+        return (if (snooze) "Asked the clock to snooze the ringing alarm." else "Asked the clock to stop the alarm.") + " If it is still ringing, read_screen and tap Dismiss."
+    }
+
+    override fun stopTimer(): String {
+        if (Build.VERSION.SDK_INT < 26) throw ToolFailure("this Android is too old to stop a timer by command: read_screen and tap Stop")
+        launch(Intent(AlarmClock.ACTION_DISMISS_TIMER), "stop timers")
+        return "Asked the clock to stop the timer. If it is still ringing, read_screen and tap Stop."
     }
 
     override fun readClipboard(): String {

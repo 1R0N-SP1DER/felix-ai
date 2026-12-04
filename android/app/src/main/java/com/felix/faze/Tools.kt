@@ -60,6 +60,10 @@ interface DeviceApi {
     fun callNumber(number: String): String
     /** Sends a text message (asks for the SMS permission the first time). */
     fun sendSms(to: String, message: String): String
+    /** Stops (dismiss) or snoozes the alarm that is ringing now, or the next one coming. */
+    fun stopAlarm(snooze: Boolean): String
+    /** Stops the timer that is ringing or running. */
+    fun stopTimer(): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -205,6 +209,9 @@ class Tools(
             Param("number", "string", "the phone number, e.g. +2348012345678"), Param("name", "string", "who it is, for the confirmation, or an empty string")))
         out.put(tool("send_sms", "Call this for 'text Ada that I'm late'. Sends a text message right away to a phone number: find the number with find_contact first if the user gave a name. The user is asked to confirm the exact message before it is sent.",
             Param("number", "string", "the phone number"), Param("message", "string", "the text to send"), Param("name", "string", "who it is, for the confirmation, or an empty string")))
+        out.put(tool("stop_alarm", "Call this for 'stop the alarm', 'turn off that alarm', 'snooze'. Silences the alarm that is ringing right now (or snoozes it when snooze is true). If it is still ringing afterwards, use read_screen and tap Dismiss or Stop.",
+            Param("snooze", "boolean", "true to snooze instead of dismiss")))
+        out.put(tool("stop_timer", "Call this for 'stop the timer', 'the timer is ringing', 'cancel my timer'. Stops the timer that is ringing or counting down. If it is still ringing afterwards, use read_screen and tap Stop."))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -362,6 +369,8 @@ class Tools(
                     else if (m.isEmpty()) fail("what should the message say?")
                     else ok(device.sendSms(n.replace(Regex("[ ()-]"), ""), m))
                 }
+                "stop_alarm" -> ok(device.stopAlarm(args.optBoolean("snooze", false)))
+                "stop_timer" -> ok(device.stopTimer())
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
                     val url = AppStore.link(app)
