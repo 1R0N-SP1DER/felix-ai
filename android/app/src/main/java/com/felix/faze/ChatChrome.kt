@@ -288,8 +288,8 @@ fun ModelSheetView(core: FazeCore, visible: Boolean, onDismiss: () -> Unit) {
     var think by remember { mutableStateOf(core.settings.thinkLevel) }
     var effort by remember { mutableStateOf(core.settings.effortLevel) }
     var length by remember { mutableStateOf(core.settings.lengthStep.toFloat()) }
-    val keys = ModelSheet.live.filter { core.settings.hasKey(it) }.toSet()
-    val rows = ModelSheet.rows(keys, ModelSheet.live.associateWith { core.settings.modelFor(it) })
+    val keys = ModelSheet.live.filter { core.settings.usable(it) }.toSet()
+    val rows = ModelSheet.shown(ModelSheet.rows(keys, ModelSheet.live.associateWith { core.settings.modelFor(it) })) { core.settings.providerOn(it) }
     AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
         Box(modifier = Modifier.fillMaxSize().background(Palette.Scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onDismiss() })
     }

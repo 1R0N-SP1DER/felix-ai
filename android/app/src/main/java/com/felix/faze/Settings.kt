@@ -90,6 +90,14 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("live_voice").let { if (it in LiveProtocol.VOICES) it else LiveProtocol.DEFAULT_VOICE }
         set(value) = put("live_voice", value)
 
+    /** Whether an online provider is switched on in Settings. Off means it is hidden from the model list and never used by Auto, helpers or fallbacks, even with a key. */
+    fun providerOn(id: String): Boolean = prefs.getBoolean("provider_on_$id", true)
+
+    fun setProviderOn(id: String, on: Boolean) = prefs.edit().putBoolean("provider_on_$id", on).apply()
+
+    /** Has a key and is switched on. */
+    fun usable(id: String): Boolean = hasKey(id) && providerOn(id)
+
     /** Which online model answers: groq, gemini or openrouter. */
     var provider: String
         get() = text("provider").let { if (it == "auto" || it == "gemini" || it == "openrouter" || it == "offline" || it == "pc" || it in OpenAiProviders.all) it else "groq" }
