@@ -241,7 +241,7 @@ class FazeCore(private val app: Application) : EngineListener {
         val text = AutoMode.lastUserText(messages)
         val task = AutoMode.kindOf(text, Effort.norm(settings.effortLevel))
         val scanned = modelLists["offline"].orEmpty().map { it.id }
-        val keys = listOf("groq", "gemini", "openrouter", "nvidia", "sambanova", "llm7").filter { settings.hasKey(it) }.toSet()
+        val keys = listOf("groq", "gemini", "openrouter", "nvidia", "sambanova").filter { settings.hasKey(it) }.toSet()
         val plan = AutoMode.plan(
             task, Online.available(app), keys, { limits.isResting(it) }, { settings.modelFor(it) },
             AutoMode.offlineFor(Task.CASUAL, settings.autoCasualModel, settings.autoDeepModel, scanned, settings.offlineModel),
@@ -286,7 +286,7 @@ class FazeCore(private val app: Application) : EngineListener {
         Delegates(
             { attempts -> ResilientChat(providerChats, { attempts }, {}, retries = 0, onLimit = { p, e -> limits.note(p, e) }) },
             { kind, slot ->
-                val keys = listOf("groq", "gemini", "openrouter", "nvidia", "sambanova", "llm7").filter { settings.hasKey(it) }.toSet()
+                val keys = listOf("groq", "gemini", "openrouter", "nvidia", "sambanova").filter { settings.hasKey(it) }.toSet()
                 DelegatePlan.order(kind, keys, { limits.isResting(it) }, { settings.modelFor(it) }, slot)
             },
             rawTools,
@@ -578,7 +578,7 @@ class FazeCore(private val app: Application) : EngineListener {
         )
         val client = ResilientChat(
             providerChats,
-            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia", "sambanova", "llm7").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
+            { Fallbacks.plan(settings.provider, listOf("groq", "gemini", "openrouter", "nvidia", "sambanova").filter { settings.hasKey(it) }.toSet()) { settings.modelFor(it) }.let { p -> if (p.size > 1) p.sortedBy { it.provider == avoid } else p } },
             { text -> main.post { status = text } },
             planFor = { messages -> if (settings.provider == "auto") autoPlan(messages) else null },
             onUsed = { p -> answeredBy = p },

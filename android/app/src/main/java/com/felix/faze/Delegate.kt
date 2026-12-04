@@ -23,12 +23,12 @@ class SubTools(private val inner: ToolRunner, private val allowed: Set<String>) 
 object DelegatePlan {
     const val MAX_JOBS = 4
 
-    /** The biggest free allowance first for lookups (NVIDIA); the fastest first for short answers (Groq). SambaNova and LLM7 are last: small pooled allowances. */
-    private val research = listOf("nvidia", "gemini", "groq", "openrouter", "sambanova", "llm7")
-    private val quick = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova", "llm7")
+    /** The biggest free allowance first for lookups (NVIDIA); the fastest first for short answers (Groq). SambaNova is last: a small pooled allowance. */
+    private val research = listOf("nvidia", "gemini", "groq", "openrouter", "sambanova")
+    private val quick = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova")
 
     /** Planning wants the smartest model with a daily allowance big enough to plan every task. */
-    private val think = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova", "llm7")
+    private val think = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova")
 
     /** The job list from the model's text: one per line, list marks and numbering dropped, at most [MAX_JOBS]. */
     fun split(tasks: String): List<String> =
