@@ -607,7 +607,13 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
 
     private fun refresh() {
         val quipNow = if (SystemClock.uptimeMillis() < quipUntil && !core.busy && !core.recording) quip else ""
-        val line = core.status.ifEmpty { quipNow.ifEmpty { if (core.voiceState.contains("Android's own") || core.voiceState.startsWith("Voice chat could not")) core.voiceState else "" } }
+        val stage = when {
+            core.voiceTranscribing || core.transcribing -> "◌ Transcribing…"
+            core.busy -> "◌ Thinking…"
+            core.speaking -> "◌ Speaking…"
+            else -> ""
+        }
+        val line = core.status.ifEmpty { quipNow.ifEmpty { if (core.voiceState.contains("Android's own") || core.voiceState.startsWith("Voice chat could not")) core.voiceState else stage } }
         status?.text = line
         status?.visibility = if (line.isEmpty()) View.GONE else View.VISIBLE
         status?.setTextColor(if (core.status.isNotEmpty() && !core.recording && !core.transcribing) Ink.bad else if (quipNow.isNotEmpty() && core.status.isEmpty()) Ink.text else Ink.dim)

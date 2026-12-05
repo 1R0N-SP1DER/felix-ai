@@ -1240,7 +1240,7 @@ class FazeCore(private val app: Application) : EngineListener {
         listenControl?.pause()
         val l = AndroidListener(
             app,
-            { text -> main.post { if (!takeVoiceDictation(text)) sendWhenFree(text) } },
+            { text -> main.post { if (!takeVoiceDictation(text)) { sendWhenFree(text); coverWait(text) } } },
             { level -> main.post { micLevel = if (micMuted) 0f else level } },
             { why -> main.post { androidListener = null; voiceState = "Voice chat could not start: $why"; status = voiceState; voiceEnded() } },
             { busy || speaker.isSpeaking() },
@@ -1248,6 +1248,30 @@ class FazeCore(private val app: Application) : EngineListener {
         androidListener = l
         val failed = l.start()
         if (failed != null) { androidListener = null; voiceState = "Voice chat could not start: $failed"; voiceEnded() } else voiceState = note
+    }
+
+    private var fillerRun = 0
+
+    /**
+     * Voice chat on Android's own recogniser has no voice loop, so it gets its filler phrases here: a short "one sec" when the answer
+     * has not begun after a moment, and a reassurance every few seconds after that, a few times at most. Stops when the reply starts.
+     */
+    private fun coverWait(userText: String) {
+        if (!settings.voiceFillers) return
+        val run = ++fillerRun
+        var said = 0
+        fun step() {
+            if (run != fillerRun || !voiceOn) return
+            val replied = messages.lastOrNull()?.let { it.role == "assistant" && it.text.isNotEmpty() } ?: false
+            if (replied || (!busy && said > 0)) return
+            if (said >= 4) return
+            if (busy && !speaker.isSpeaking()) {
+                speaker.speak(if (said == 0) Fillers.canned(userText, userText.length) else Fillers.late(said - 1))
+                said++
+            }
+            main.postDelayed({ step() }, if (said <= 1) 7000L else 7000L)
+        }
+        main.postDelayed({ step() }, 1200L)
     }
 
     private fun fallBackToAndroid() {
