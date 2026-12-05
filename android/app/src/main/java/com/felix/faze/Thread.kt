@@ -174,8 +174,9 @@ private fun Skeleton() {
 private fun styled(spans: List<Span>): AnnotatedString = buildAnnotatedString {
     for (s in spans) when (s.kind) {
         Span.CODE -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.8.sp, background = Palette.GlowSoft)) { append(s.text) }
-        Span.STRONG -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(s.text) }
+        Span.STRONG -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Palette.Text)) { append(s.text) }
         Span.EM -> withStyle(SpanStyle(color = Palette.Dim)) { append(s.text) }
+        Span.MATH -> withStyle(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(s.text) }
         else -> append(s.text)
     }
 }
@@ -194,6 +195,7 @@ fun MarkdownBody(text: String) {
                 Text(styled(b.spans), color = Palette.Text, fontSize = 16.sp, lineHeight = 27.5.sp, fontFamily = font)
             }
             is Block.Code -> CodeBlock(b)
+            is Block.Math -> MathBlock(b.latex)
         }
     }
 }
@@ -202,7 +204,7 @@ fun MarkdownBody(text: String) {
 private fun CodeBlock(b: Block.Code) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(14.dp)
-    Column(modifier = Modifier.padding(vertical = 11.dp).fillMaxWidth().clip(shape).background(Color(0xB8030610)).border(1.dp, Palette.Line, shape)) {
+    Column(modifier = Modifier.padding(vertical = 11.dp).fillMaxWidth().clip(shape).background(Palette.Bg1).border(1.dp, Palette.Line, shape)) {
         Row(
             modifier = Modifier.fillMaxWidth().background(Color(0x06FFFFFF)).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,

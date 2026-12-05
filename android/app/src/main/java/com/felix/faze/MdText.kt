@@ -38,6 +38,7 @@ data class MdText(val text: String, val marks: List<Mark>) {
                     is Block.Heading -> { val from = sb.length; spans(b.spans); marks.add(Mark(from, sb.length, Mark.HEADING)) }
                     is Block.Para -> spans(b.spans)
                     is Block.Item -> { sb.append(if (b.ordered) "${b.number}.  " else "•  "); spans(b.spans) }
+                    is Block.Math -> { val from = sb.length; sb.append(MathLite.plain(b.latex)); marks.add(Mark(from, sb.length, Span.MATH)) }
                     is Block.Code -> { val from = sb.length; sb.append(b.text); marks.add(Mark(from, sb.length, Span.CODE)) }
                     Block.Gap -> Unit
                 }
@@ -56,6 +57,7 @@ object MdPaint {
             Span.STRONG -> out.setSpan(StyleSpan(Typeface.BOLD), m.start, m.end, f)
             Span.EM -> out.setSpan(StyleSpan(Typeface.ITALIC), m.start, m.end, f)
             Span.CODE -> { out.setSpan(TypefaceSpan("monospace"), m.start, m.end, f); out.setSpan(BackgroundColorSpan(codeBg), m.start, m.end, f); out.setSpan(ForegroundColorSpan(codeInk), m.start, m.end, f) }
+            Span.MATH -> { out.setSpan(TypefaceSpan("serif"), m.start, m.end, f); out.setSpan(StyleSpan(Typeface.ITALIC), m.start, m.end, f) }
             Mark.HEADING -> { out.setSpan(StyleSpan(Typeface.BOLD), m.start, m.end, f); out.setSpan(RelativeSizeSpan(1.12f), m.start, m.end, f) }
         }
         return out

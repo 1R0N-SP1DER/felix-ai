@@ -635,6 +635,7 @@ class FazeCore(private val app: Application) : EngineListener {
         deviceSpeaker.setVoice(settings.voiceRate, settings.voicePitch)
         deviceSpeaker.setVoiceName(settings.deviceVoice)
         Palette.setAccent(Accents.byName(settings.accent))
+        Palette.setMode(settings.themeMode)
         refreshChats()
         main.post(object : Runnable {
             override fun run() {
@@ -836,6 +837,11 @@ class FazeCore(private val app: Application) : EngineListener {
     fun testVoice() {
         speaker.stop()
         speaker.speak("This is how I sound.")
+    }
+
+    fun setThemeMode(mode: String) {
+        settings.themeMode = mode
+        Palette.setMode(mode)
     }
 
     fun setAccent(accent: Accent) {

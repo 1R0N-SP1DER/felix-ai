@@ -69,6 +69,7 @@ dependencies {
     // runs the JavaScript of tools the assistant makes, in a sandbox with no way out to Java
     implementation("org.mozilla:rhino:1.7.15")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("ru.noties:jlatexmath-android:0.2.0")
     // camera frames for live mode (no preview, just pictures for the model)
     implementation("androidx.camera:camera-core:1.4.2")
     implementation("androidx.camera:camera-camera2:1.4.2")

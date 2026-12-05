@@ -64,7 +64,7 @@ fun ApprovalSheet(request: ApprovalRequest, onAllow: () -> Unit, onDeny: () -> U
             Text(info.how, color = Palette.Dim)
             if (request.detail.isNotBlank()) {
                 Text("THE CODE", color = Palette.Muted, fontSize = 11.2.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.57.sp, modifier = Modifier.padding(top = 8.dp))
-                Box(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xB8030610)).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Bg1).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).verticalScroll(rememberScrollState()).padding(10.dp)) {
                     Text(request.detail, color = Palette.Text, fontFamily = FontFamily.Monospace, fontSize = 12.5.sp)
                 }
             }

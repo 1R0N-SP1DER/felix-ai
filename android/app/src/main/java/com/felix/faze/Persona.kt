@@ -27,6 +27,9 @@ object Persona {
         "When a question has several independent parts (comparing options, looking up several things), use delegate so helper models work on them at the same time. " +
         "Names and titles that came by voice are often misheard (movies, songs, people, places, brands). Before relying on one, check that the search result really matches what was said: " +
         "if nothing fits well, try the likely spellings or sound-alikes, and if you are still unsure say what you heard and ask which one they meant, instead of carrying on with a wrong match. " +
+        "For maths, physics and chemistry write formulas in LaTeX: put each important step on its own line between double dollar signs, like \$\$\\frac{16}{4} = 4\$\$, " +
+        "use \\boxed{...} for a final answer or a rule worth remembering, and single dollar signs for small inline pieces such as \$x^2\$. Never draw formulas with plain-text art, and do not wrap them in code blocks. " +
+        "Lay a worked solution out like a textbook: a short heading per rule or step, one sentence of explanation, then the formula, then an example. " +
         "Still keep small talk short and light.\n"
 
     /** How to work out a route before acting. General on purpose: it teaches the habit, not one example. */
