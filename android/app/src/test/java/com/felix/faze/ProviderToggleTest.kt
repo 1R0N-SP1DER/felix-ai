@@ -8,6 +8,6 @@ class ProviderToggleTest {
     fun switchedOffProvidersLeaveTheListButAutoAndOfflineStay() {
         val rows = ModelSheet.rows(setOf("groq", "gemini", "nvidia"), emptyMap())
         val shown = ModelSheet.shown(rows) { it != "gemini" && it != "sambanova" }.map { it.id }
-        assertEquals(listOf("auto", "offline", "groq", "openrouter", "nvidia"), shown)
+        assertEquals(listOf("auto", "offline", "groq", "openrouter", "nvidia", "zai"), shown)
     }
 }

@@ -34,6 +34,7 @@ object PermissionPolicy {
         "send_sms" to Tier.CONFIRM,
         "stop_alarm" to Tier.SAFE,
         "stop_timer" to Tier.SAFE,
+        "identify_song" to Tier.SAFE,
         "set_alarm" to Tier.SAFE,
         "set_timer" to Tier.SAFE,
         "add_calendar_event" to Tier.SAFE,

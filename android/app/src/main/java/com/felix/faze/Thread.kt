@@ -227,6 +227,7 @@ fun LiveBarView(core: FazeCore, mode: CoreMode) {
     }
     val text = when {
         core.status.isNotEmpty() -> "\u2726 " + core.status
+        core.recording && core.liveDraft.isNotEmpty() -> ""
         core.recording -> "\u25CC Listening… tap Done when you finish"
         core.heard -> "\u25CC Listening…"
         core.transcribing -> "\u25CC Transcribing…"

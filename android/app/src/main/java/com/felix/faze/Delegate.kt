@@ -24,11 +24,11 @@ object DelegatePlan {
     const val MAX_JOBS = 4
 
     /** The biggest free allowance first for lookups (NVIDIA); the fastest first for short answers (Groq). SambaNova is last: a small pooled allowance. */
-    private val research = listOf("nvidia", "gemini", "groq", "openrouter", "sambanova")
-    private val quick = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova")
+    private val research = listOf("nvidia", "gemini", "groq", "zai", "openrouter", "sambanova")
+    private val quick = listOf("groq", "nvidia", "gemini", "zai", "openrouter", "sambanova")
 
     /** Planning wants the smartest model with a daily allowance big enough to plan every task. */
-    private val think = listOf("groq", "nvidia", "gemini", "openrouter", "sambanova")
+    private val think = listOf("groq", "nvidia", "gemini", "zai", "openrouter", "sambanova")
 
     /** The job list from the model's text: one per line, list marks and numbering dropped, at most [MAX_JOBS]. */
     fun split(tasks: String): List<String> =

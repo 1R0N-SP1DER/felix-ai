@@ -330,6 +330,24 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         return "Asked the clock to stop the timer. If it is still ringing, read_screen and tap Stop."
     }
 
+    override fun identifySong(): String {
+        val pm = context.packageManager
+        // Google's Search a song listens to humming and singing as well as playing music; Shazam is the quick listener for music nearby
+        val tries = listOf(
+            Intent("com.google.android.googlequicksearchbox.MUSIC_SEARCH").setPackage("com.google.android.googlequicksearchbox") to "Google's Search a song",
+            pm.getLaunchIntentForPackage("com.shazam.android") to "Shazam",
+            pm.getLaunchIntentForPackage("com.google.android.googlequicksearchbox") to "the Google app (tap the mic, then Search a song)",
+        )
+        for ((intent, name) in tries) {
+            if (intent == null) continue
+            try {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "Opened $name. It listens by itself or the user can sing or hum. Wait about 10 seconds, then read_screen for the result; if it is not listening yet, tap its listen button."
+            } catch (e: Exception) { /* try the next one */ }
+        }
+        throw ToolFailure("no song-recognition app is installed: offer to install Shazam with install_app")
+    }
+
     override fun readClipboard(): String {
         val cm = context.getSystemService(ClipboardManager::class.java) ?: throw ToolFailure("the clipboard is not available")
         val item = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
