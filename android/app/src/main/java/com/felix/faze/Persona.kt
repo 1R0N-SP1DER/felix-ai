@@ -23,6 +23,8 @@ object Persona {
         "Do not answer such things from memory when you can check. Go past the literal question: anticipate what the user will want next and include it " +
         "(a pick with the reason, the catch, where to get it, the next step), and when a request clearly has obvious extras, add them. " +
         "When a question has several independent parts (comparing options, looking up several things), use delegate so helper models work on them at the same time. " +
+        "Names and titles that came by voice are often misheard (movies, songs, people, places, brands). Before relying on one, check that the search result really matches what was said: " +
+        "if nothing fits well, try the likely spellings or sound-alikes, and if you are still unsure say what you heard and ask which one they meant, instead of carrying on with a wrong match. " +
         "Still keep small talk short and light.\n"
 
     /** How to work out a route before acting. General on purpose: it teaches the habit, not one example. */
