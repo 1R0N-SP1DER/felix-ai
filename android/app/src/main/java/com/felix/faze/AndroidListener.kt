@@ -47,6 +47,7 @@ class AndroidListener(
     private val shouldWait: () -> Boolean,
 ) {
     private val main = Handler(Looper.getMainLooper())
+    private val quiet = BeepGuard(context)
     private var recognizer: SpeechRecognizer? = null
     @Volatile private var running = false
     @Volatile var muted = false
@@ -69,6 +70,7 @@ class AndroidListener(
         hearing = false
         main.removeCallbacksAndMessages(null)
         main.post {
+            quiet.hush(700)
             try { recognizer?.cancel(); recognizer?.destroy() } catch (e: Exception) { /* already gone */ }
             recognizer = null
         }
@@ -79,6 +81,7 @@ class AndroidListener(
         if (muted || shouldWait()) { main.postDelayed({ begin() }, 300); return }
         try {
             val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { it.setRecognitionListener(listener); recognizer = it }
+            quiet.hush(1000) // the start beep
             r.startListening(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
