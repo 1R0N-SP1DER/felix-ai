@@ -220,6 +220,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
     private var trailGlyph: GlyphView? = null
     private var bars: OverlayBarsView? = null
     private var heardView: TextView? = null
+    private var askView: TextView? = null
     private var transcribingLabel: TextView? = null
     private var shown = ""
     private var approvalId = 0L
@@ -291,13 +292,16 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
 
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = round(Ink.bg, 22, true)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = round(Ink.bg, 26, true)
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            elevation = dp(6).toFloat()
             visibility = View.GONE
         }
-        val body = TextView(context).apply { setTextColor(Ink.text); textSize = 16f; setLineSpacing(0f, 1.1f) }
-        val sc = ScrollView(context).apply { addView(body) }
-        card.addView(sc, LinearLayout.LayoutParams(-1, dp(170)))
+        val ask = TextView(context).apply { setTextColor(Ink.dim); textSize = 13f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, 0, 0, dp(8)); visibility = View.GONE }
+        card.addView(ask)
+        val body = TextView(context).apply { setTextColor(Ink.text); textSize = 16.5f; setLineSpacing(0f, 1.25f); setTextIsSelectable(true) }
+        val sc = ScrollView(context).apply { addView(body); isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        card.addView(sc, LinearLayout.LayoutParams(-1, dp(220)))
         panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
         val box = LinearLayout(context).apply {
@@ -389,7 +393,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
             core.reportStatus("couldn't open the overlay: ${e.message ?: e.javaClass.simpleName}")
             return false
         }
-        root = frame; params = p; status = st; heardView = hd; transcribingLabel = tl; reply = body; replyCard = card; scroll = sc; bars = bv
+        root = frame; params = p; status = st; heardView = hd; askView = ask; transcribingLabel = tl; reply = body; replyCard = card; scroll = sc; bars = bv
         core.overlayUp = true
         core.dictateSink = { text -> appendToBox(text) }
         startedHere = false
@@ -620,11 +624,16 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
         val lastUser = core.messages.lastOrNull { it.role == "user" }?.text.orEmpty()
         val lastReply = core.messages.lastOrNull { it.role == "assistant" }?.text.orEmpty()
         val has = lastUser.isNotEmpty() || lastReply.isNotEmpty()
-        val text = (if (lastUser.isNotEmpty()) "You: $lastUser\n\n" else "") + lastReply
+        // the reply streams in as it is written: formatted like the app shows it, with a soft cursor while more is coming
+        val streaming = core.busy && lastReply.isNotEmpty()
+        val text = lastUser + "\u0000" + lastReply + if (streaming) "\u258D" else ""
         replyCard?.visibility = if (has) View.VISIBLE else View.GONE
         if (text != shown) {
             shown = text
-            reply?.text = text
+            askView?.text = lastUser
+            askView?.visibility = if (lastUser.isNotEmpty()) View.VISIBLE else View.GONE
+            val md = MdPaint.paint(MdText.of(lastReply), Ink.surface2, Ink.accent)
+            reply?.text = if (streaming) android.text.SpannableStringBuilder(md).append("\u258D") else md
             scroll?.post { scroll?.fullScroll(View.FOCUS_DOWN) }
         }
         val a = core.approval
@@ -685,7 +694,7 @@ class OverlayWindow(private val context: Context, private val core: FazeCore, pr
             // already gone
         }
         root = null; params = null; status = null; reply = null; replyCard = null; scroll = null
-        approvalBox = null; approvalText = null; edit = null; plus = null; micBtn = null; micGlyph = null; trail = null; trailGlyph = null; bars = null; heardView = null; transcribingLabel = null
+        approvalBox = null; approvalText = null; edit = null; plus = null; micBtn = null; micGlyph = null; trail = null; trailGlyph = null; bars = null; heardView = null; askView = null; transcribingLabel = null
         host?.finish()
     }
 }
