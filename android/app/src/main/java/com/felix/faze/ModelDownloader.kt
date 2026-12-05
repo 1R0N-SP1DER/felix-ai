@@ -15,7 +15,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** Where downloaded and imported models live, and which .gguf files are on the phone. */
-object ModelStore {
+object GgufStore {
     val plain = Regex("[A-Za-z0-9_.+-]+\\.gguf")
 
     /** /sdcard/models when Faze may write there (Termux and root can read it too), otherwise Faze's own folder. */
@@ -61,7 +61,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
     /** Half-finished downloads from an earlier run show up as paused. */
     fun scanPending() {
         try {
-            val dir = ModelStore.dir(app)
+            val dir = GgufStore.dir(app)
             for (meta in dir.listFiles { f -> f.name.endsWith(".gguf.part.json") }.orEmpty()) {
                 val file = meta.name.removeSuffix(".part.json")
                 if (states.containsKey(file) || File(dir, file).exists()) continue
@@ -75,7 +75,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
     }
 
     fun start(file: String, url: String) {
-        if (flags.containsKey(file) || !ModelStore.plain.matches(file)) return
+        if (flags.containsKey(file) || !GgufStore.plain.matches(file)) return
         val stop = AtomicBoolean(false)
         flags[file] = stop
         ModelDownloadService.begin(app)
@@ -89,7 +89,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
         flags[file]?.set(true)
         Thread {
             for (i in 0 until 40) { if (!flags.containsKey(file)) break; Thread.sleep(100) }
-            val dir = ModelStore.dir(app)
+            val dir = GgufStore.dir(app)
             File(dir, "$file.part").delete(); File(dir, "$file.part.json").delete()
             states.remove(file)
         }.start()
@@ -98,7 +98,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
     private fun fail(file: String, done: Long, total: Long, msg: String) { states[file] = Dl(St.FAILED, done, total, 0, msg) }
 
     private fun download(file: String, url: String, stop: AtomicBoolean) {
-        val dir = ModelStore.dir(app)
+        val dir = GgufStore.dir(app)
         val out = File(dir, file)
         if (out.exists()) { states.remove(file); return }
         val part = File(dir, "$file.part")
@@ -189,13 +189,13 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
                 }
             }
         } catch (_: Exception) { }
-        val file = ModelStore.safeName(name)
+        val file = GgufStore.safeName(name)
         if (flags.containsKey(file)) return
         val stop = AtomicBoolean(false)
         flags[file] = stop
         ModelDownloadService.begin(app)
         Thread {
-            val dir = ModelStore.dir(app)
+            val dir = GgufStore.dir(app)
             val part = File(dir, "$file.import")
             try {
                 if (File(dir, file).exists()) { fail(file, 0, size, "a model with that name is already here"); return@Thread }

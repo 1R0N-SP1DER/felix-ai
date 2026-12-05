@@ -62,7 +62,7 @@ fun ModelLibrary(core: FazeCore) {
 
     val found = LinkedHashMap<String, Long>()
     for (o in core.offlineAll) found[o.id] = File(o.id).length()
-    for ((p, s) in ModelStore.installed(context)) found.putIfAbsent(p, s)
+    for ((p, s) in GgufStore.installed(context)) found.putIfAbsent(p, s)
     val byName = found.entries.associateBy { File(it.key).name }
     val listed = LocalCatalog.all.map { it.file }.toSet()
 

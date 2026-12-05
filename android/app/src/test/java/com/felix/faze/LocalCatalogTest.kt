@@ -52,10 +52,10 @@ class LocalCatalogTest {
     }
 
     @Test fun fileNamesFromAnyAppBecomeSafeGgufNames() {
-        assertEquals("My_model-v2.gguf", ModelStore.safeName("My model-v2.gguf"))
-        assertEquals("x.gguf", ModelStore.safeName("x"))
-        assertEquals("a_b.gguf", ModelStore.safeName("/files/a(b).GGUF"))
-        assertTrue(ModelStore.plain.matches(ModelStore.safeName("weird name (1).gguf")))
+        assertEquals("My_model-v2.gguf", GgufStore.safeName("My model-v2.gguf"))
+        assertEquals("x.gguf", GgufStore.safeName("x"))
+        assertEquals("a_b.gguf", GgufStore.safeName("/files/a(b).GGUF"))
+        assertTrue(GgufStore.plain.matches(GgufStore.safeName("weird name (1).gguf")))
     }
 
     @Test fun aServerRefusesAModelThatCannotFitAndShrinksATightOne() {
