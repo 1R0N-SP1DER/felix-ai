@@ -53,7 +53,7 @@ object MathLite {
         private fun raise(a: String, map: Map<Char, Char>, mark: String): String =
             if (a.isNotEmpty() && a.all { it in map }) a.map { map[it] }.joinToString("") else mark + wrap(a)
 
-        private fun wrap(a: String): String = if (a.length <= 1 || a.all { it.isLetterOrDigit() || it == '.' }) a else "($a)"
+        private fun wrap(a: String): String = if (a.length <= 1 || a.none { it in "+-×·÷/= ±" }) a else "($a)"
 
         private fun command(): String {
             i++
