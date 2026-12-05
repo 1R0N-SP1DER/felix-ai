@@ -68,6 +68,7 @@ class LiveDictation(
     private val onFailed: (String) -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
+    private val quiet = BeepGuard(context)
     private var recognizer: SpeechRecognizer? = null
     @Volatile private var running = false
     private val done = ArrayList<String>()
@@ -94,6 +95,7 @@ class LiveDictation(
     fun stop() {
         running = false
         main.removeCallbacksAndMessages(null)
+        quiet.hush(700) // the stop beep
         try { recognizer?.cancel(); recognizer?.destroy() } catch (e: Exception) { /* already gone */ }
         recognizer = null
         onLevel(0f)
@@ -103,6 +105,7 @@ class LiveDictation(
         if (!running) return
         try {
             val r = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also { it.setRecognitionListener(listener); recognizer = it }
+            quiet.hush(1000) // the start beep
             r.startListening(
                 Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
