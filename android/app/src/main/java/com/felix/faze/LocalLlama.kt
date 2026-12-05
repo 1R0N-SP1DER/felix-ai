@@ -28,7 +28,7 @@ object LocalLlama {
     const val TERMUX_LOG = "$TERMUX/home/faze_llama.log"
     const val TERMUX_BINARY = "\$(command -v llama-server || echo \$HOME/llama.cpp/build/bin/llama-server)"
     /** The folders Faze can read on its own, for listing models without root. */
-    val plainDirs = listOf("/sdcard/Download", "/sdcard/models")
+    val plainDirs = listOf("/sdcard/Download", "/sdcard/models", APP_MODELS)
 
     /** .gguf files in [dirs], one path per line, like the root scan prints them. */
     fun plainScan(dirs: List<String> = plainDirs): String = dirs.flatMap { d ->
@@ -38,7 +38,10 @@ object LocalLlama {
     /** Small on purpose: a slow phone reads every word of the prompt before it answers. */
     const val SYSTEM = "You are FAZE, a close, casual friend of the user, running offline on their phone. Talk relaxed and natural, match the length of their message, no lists or markdown (replies are read aloud). Use a tool only when clearly asked; never invent a tool result."
 
-    val modelDirs = listOf("$TERMUX/home", "/sdcard/Download", "/sdcard/models")
+    /** Where downloads go when Faze may not write to /sdcard/models (only root can read it from Termux then). */
+    const val APP_MODELS = "/sdcard/Android/data/com.felix.faze/files/models"
+
+    val modelDirs = listOf("$TERMUX/home", "/sdcard/Download", "/sdcard/models", APP_MODELS)
 
     private val safePath = Regex("/[A-Za-z0-9_./+-]+")
 
@@ -177,7 +180,11 @@ class LocalServerControl(
     private val notice: (String) -> Unit = {},
     /** Started through Termux (no root): its own log, and nothing can be asked back about the process, so the early GPU crash check is skipped. */
     private val termux: Boolean = false,
+    /** The most memory the model may use in MB (0 = no limit), and how big a model file is in bytes (0 = unknown). A model that cannot fit is refused, a tight one gets a smaller context. */
+    private val budgetMb: () -> Long = { 0 },
+    private val sizeOf: (String) -> Long = { 0 },
 ) : LocalServer {
+    @Volatile private var ctxCap = 0
     @Volatile private var started: String? = null
     @Volatile private var gpuBroken = false
 
@@ -190,6 +197,14 @@ class LocalServerControl(
             stop()
         }
         val bin = binary() ?: return "llama-server was not found in Termux (build llama.cpp there first)"
+        ctxCap = 0
+        val limit = budgetMb()
+        val size = if (limit > 0) sizeOf(model) else 0L
+        if (limit > 0 && size > 0) {
+            val fit = RamBudget.fitCtx(size, limit, ctx())
+            if (fit == 0) return "${LocalLlama.label(model)} needs about ${RamBudget.gb(RamBudget.needMb(size, 512))} of memory but the limit is ${RamBudget.gb(limit)}. Raise the memory limit in Settings or pick a smaller model."
+            if (fit < ctx().coerceAtLeast(512)) { ctxCap = fit; notice("Memory limit ${RamBudget.gb(limit)}: context lowered to $fit so ${LocalLlama.label(model)} fits.") }
+        }
         onWait("Loading ${LocalLlama.label(model)}…")
         val layers = if (gpuBroken) 0 else gpu()
         val useGpu = layers > 0
@@ -212,7 +227,7 @@ class LocalServerControl(
     private fun launch(bin: String, model: String, layers: Int, onWait: (String) -> Unit): String? {
         val useGpu = layers > 0
         try {
-            run(LocalLlama.serverCommand(bin, model, threads(), ctx(), layers, termux), 8000)
+            run(LocalLlama.serverCommand(bin, model, threads(), if (ctxCap > 0) minOf(ctx(), ctxCap) else ctx(), layers, termux), 8000)
         } catch (e: Exception) {
             return "could not start the model server: ${e.message ?: e.javaClass.simpleName}" + if (termux) "" else " (is root granted?)"
         }

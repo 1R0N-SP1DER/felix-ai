@@ -174,6 +174,16 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("offline_gpu_status")
         set(value) = put("offline_gpu_status", value.take(200))
 
+    /** The share of the phone's memory the offline AI may use, in percent (0 = the cautious default). */
+    var offlineRamPct: Int
+        get() = RamBudget.pct(prefs.getInt("offline_ram_pct", 0))
+        set(value) = prefs.edit().putInt("offline_ram_pct", RamBudget.pct(value)).apply()
+
+    /** File names of offline models that are switched off: kept on the phone but not offered anywhere. */
+    var modelsOff: Set<String>
+        get() = text("models_off").split('\n').filter { it.isNotBlank() }.toSet()
+        set(value) = put("models_off", value.joinToString("\n"))
+
     var offlineCtx: Int
         get() = OfflineLimits.ctx(text("offline_ctx").toIntOrNull())
         set(value) = put("offline_ctx", OfflineLimits.ctx(value).toString())
