@@ -28,10 +28,12 @@ data class MdText(val text: String, val marks: List<Mark>) {
                 }
             }
             var gaps = 0
+            var afterHeading = false
             for (b in Markdown.parse(src)) {
                 if (b is Block.Gap) { gaps++; continue }
-                if (sb.isNotEmpty()) sb.append(if (gaps > 0 || b is Block.Heading) "\n\n" else "\n")
+                if (sb.isNotEmpty()) sb.append(if (gaps > 0 || b is Block.Heading || afterHeading) "\n\n" else "\n")
                 gaps = 0
+                afterHeading = b is Block.Heading
                 when (b) {
                     is Block.Heading -> { val from = sb.length; spans(b.spans); marks.add(Mark(from, sb.length, Mark.HEADING)) }
                     is Block.Para -> spans(b.spans)

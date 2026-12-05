@@ -3,7 +3,6 @@ package com.felix.faze
 import android.os.Looper
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
-import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +26,6 @@ class OverlayShotTest {
 
     private fun shot(name: String, fill: (FazeCore) -> Unit) {
         val dir = File("build/screenshots"); dir.mkdirs()
-        System.setProperty("roborazzi.test.record", "true")
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         val core = FazeCore(app)
         val host = Host()
@@ -40,12 +38,10 @@ class OverlayShotTest {
         val w = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
         val h = View.MeasureSpec.makeMeasureSpec(2316, View.MeasureSpec.EXACTLY)
         v.measure(w, h); v.layout(0, 0, 1080, 2316)
-        try {
-            v.captureRoboImage(File(dir, "$name.png").path)
-        } catch (e: Throwable) {
-            File(dir, "$name.txt").writeText(e.toString() + "\n" + e.stackTrace.take(25).joinToString("\n"))
-            throw e
-        }
+        val bmp = android.graphics.Bitmap.createBitmap(1080, 2316, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(0xFF101014.toInt())
+        v.draw(android.graphics.Canvas(bmp))
+        File(dir, "$name.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue(File(dir, "$name.png").length() > 1000)
     }
 
