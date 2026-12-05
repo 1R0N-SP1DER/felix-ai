@@ -68,12 +68,66 @@ fun ModelLibrary(core: FazeCore) {
 
     RamLimitRow(core)
     Hint("Models are saved in /sdcard/models. Downloads use four connections each, several models can download at once, and a stopped or dropped download carries on from where it was.")
-    for (m in LocalCatalog.all) {
-        val have = byName[m.file]
-        ModelRow(m.name, m.tags, m.blurb, size(m.bytes), fits = RamBudget.fits(m.bytes, limit), installedPath = have?.key, isOff = m.file in off, state = dl.states[m.file],
-            onDownload = { dl.start(m.file, m.url) }, onPause = { dl.pause(m.file) }, onCancel = { dl.cancel(m.file) },
-            onUse = { have?.let { core.pickModel("offline", it.key) } }, onToggle = { have?.let { core.setModelOff(it.key, m.file !in off) } }, onRemove = { have?.let { confirm = it.key } })
+    @Composable
+    fun entry(title: String, tags: List<String>, blurb: String, file: String, url: String, bytes: Long) {
+        val have = byName[file]
+        ModelRow(title, tags, blurb, size(bytes), fits = RamBudget.fits(bytes, limit), installedPath = have?.key, isOff = file in off, state = dl.states[file],
+            onDownload = { dl.start(file, url) }, onPause = { dl.pause(file) }, onCancel = { dl.cancel(file) },
+            onUse = { have?.let { core.pickModel("offline", it.key) } }, onToggle = { have?.let { core.setModelOff(it.key, file !in off) } }, onRemove = { have?.let { confirm = it.key } })
     }
+    for (g in LocalCatalog.groups) {
+        val inGroup = LocalCatalog.all.filter { it.group == g }
+        if (inGroup.isEmpty()) continue
+        Text(g.uppercase(), color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 16.dp, start = 4.dp))
+        for (m in inGroup) entry(m.name, m.tags, m.blurb, m.file, m.url, m.bytes)
+    }
+
+    Text("FIND MORE ON HUGGING FACE", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 18.dp, start = 4.dp))
+    Hint("Search every GGUF model on Hugging Face, newest and most downloaded first. Pick a file: Q4_K_M is the usual good choice, smaller numbers are smaller and a little less accurate.")
+    var query by remember { mutableStateOf("") }
+    var repos by remember { mutableStateOf<List<HfSearch.Repo>?>(null) }
+    var searching by remember { mutableStateOf(false) }
+    var openRepo by remember { mutableStateOf("") }
+    var files by remember { mutableStateOf<List<HfSearch.File>?>(null) }
+    var hfError by remember { mutableStateOf("") }
+    val http = remember { okhttp3.OkHttpClient() }
+    fun get(url: String): String = http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Hugging Face answered ${r.code}"); r.body?.string().orEmpty() }
+    fun search(q: String) {
+        if (q.isBlank() || searching) return
+        query = q; searching = true; hfError = ""; openRepo = ""; files = null
+        Thread {
+            try { val r = HfSearch.parseRepos(get(HfSearch.searchUrl(q))); repos = r; if (r.isEmpty()) hfError = "Nothing found for \"$q\"" }
+            catch (e: Exception) { hfError = "Could not reach Hugging Face (${e.message ?: "network error"})" }
+            searching = false
+        }.start()
+    }
+    FieldBox(query, false, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { query = it }
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        for ((label, q) in listOf("Popular" to "instruct", "Uncensored" to "abliterated", "Small" to "1b instruct", "Coding" to "coder", "Reasoning" to "thinking")) {
+            Text(label, color = Palette.Accent, fontSize = 13.sp, modifier = Modifier.clickable { search(q) }.padding(vertical = 6.dp))
+        }
+    }
+    WideButton(if (searching) "Searching…" else "Search") { search(query) }
+    if (hfError.isNotEmpty()) Text(hfError, color = Palette.Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+    for (r in repos.orEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Faint).clickable {
+            if (openRepo == r.id) openRepo = "" else {
+                openRepo = r.id; files = null; hfError = ""
+                Thread {
+                    try { val f = HfSearch.parseFiles(get(HfSearch.filesUrl(r.id))); files = f; if (f.isEmpty()) hfError = "No downloadable GGUF files in ${r.id}" }
+                    catch (e: Exception) { hfError = "Could not list the files (${e.message ?: "network error"})" }
+                }.start()
+            }
+        }.padding(12.dp)) {
+            Text(r.id, color = Palette.Text, fontSize = 14.sp)
+            Text("${if (r.downloads >= 1000) "${r.downloads / 1000}k" else r.downloads.toString()} downloads  ·  tap for files", color = Palette.Muted, fontSize = 12.sp)
+        }
+        if (openRepo == r.id) {
+            if (files == null && hfError.isEmpty()) Text("Loading files…", color = Palette.Dim, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
+            for (f in files.orEmpty()) entry(f.name.removeSuffix(".gguf"), listOfNotNull(f.quant.ifEmpty { null }), r.id, f.name, HfSearch.fileUrl(r.id, f.path), f.bytes)
+        }
+    }
+
     val others = found.entries.filter { File(it.key).name !in listed }
     val importing = dl.states.filter { it.key !in listed && byName[it.key] == null }
     if (others.isNotEmpty() || importing.isNotEmpty()) Text("ON THIS PHONE", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
