@@ -539,6 +539,8 @@ class FazeCore(private val app: Application) : EngineListener {
         ctx = { settings.offlineCtx },
         gpu = { settings.offlineGpuLayers },
         notice = { activity.add("model", it); if (it.startsWith("GPU") || it.contains("CPU")) settings.offlineGpuStatus = it },
+        budgetMb = { ramLimitMb() },
+        sizeOf = { p -> File(p).length().takeIf { it > 0 } ?: (try { Su.run("stat -c %s '$p' 2>/dev/null", 4000).trim().toLongOrNull() } catch (_: Exception) { null } ?: 0L) },
     )
     /** Without root the model server is started inside Termux through its run-command service. */
     private val termuxServer: LocalServer = LocalServerControl(
@@ -550,6 +552,8 @@ class FazeCore(private val app: Application) : EngineListener {
         gpu = { settings.offlineGpuLayers },
         notice = { activity.add("model", it); if (it.startsWith("GPU") || it.contains("CPU")) settings.offlineGpuStatus = it },
         termux = true,
+        budgetMb = { ramLimitMb() },
+        sizeOf = { p -> File(p).length() },
     )
     private val localServer: LocalServer = object : LocalServer {
         override fun ensure(model: String, onWait: (String) -> Unit): String? = (if (rootNow) rootServer else termuxServer).ensure(model, onWait)
@@ -858,6 +862,50 @@ class FazeCore(private val app: Application) : EngineListener {
     var modelRev by mutableStateOf(0) // bumps when a model is picked, so screens showing it redraw
         private set
 
+    /** Total memory of the phone, and how much of it the offline AI may use (Settings and the models page share this). */
+    fun ramTotalMb(): Long = try {
+        val mi = android.app.ActivityManager.MemoryInfo()
+        (app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)
+        mi.totalMem / (1024 * 1024)
+    } catch (_: Exception) { 0L }
+
+    fun ramLimitMb(): Long = RamBudget.limitMb(ramTotalMb(), settings.offlineRamPct)
+
+    var ramPct by androidx.compose.runtime.mutableStateOf(settings.offlineRamPct)
+        private set
+
+    fun setRamPct(p: Int) { settings.offlineRamPct = p; ramPct = settings.offlineRamPct }
+
+    /** Models downloaded or imported from the models page. */
+    val downloader = ModelDownloader(app, okhttp3.OkHttpClient()) { main.post { loadModels("offline", force = true) } }
+
+    /** Every offline model found, switched off or not. */
+    var offlineAll by androidx.compose.runtime.mutableStateOf<List<ModelOption>>(emptyList())
+        private set
+
+    /** Switch an offline model off (kept on the phone, hidden from the pickers and from Auto) or back on. */
+    fun setModelOff(path: String, off: Boolean) {
+        val name = File(path).name
+        settings.modelsOff = if (off) settings.modelsOff + name else settings.modelsOff - name
+        modelLists["offline"] = offlineAll.filter { File(it.id).name !in settings.modelsOff }
+        if (off && settings.offlineModel == path) settings.offlineModel = ""
+        modelRev++
+    }
+
+    fun removeModel(path: String) {
+        Thread {
+            var gone = try { File(path).delete() } catch (_: Exception) { false }
+            if (!gone && rootNow && LocalLlama.isSafePath(path)) try { Su.run("rm -f '$path'", 8000); gone = !File(path).exists() } catch (_: Exception) { }
+            main.post {
+                settings.modelsOff = settings.modelsOff - File(path).name
+                if (settings.offlineModel == path) settings.offlineModel = ""
+                offlineAll = offlineAll.filter { it.id != path }
+                modelLists["offline"] = offlineAll.filter { File(it.id).name !in settings.modelsOff }
+                modelRev++
+            }
+        }.start()
+    }
+
     fun loadModels(provider: String, force: Boolean = false) {
         if (modelLoading.isNotEmpty() || (!force && modelLists.containsKey(provider))) return
         modelLoading = provider
@@ -869,7 +917,9 @@ class FazeCore(private val app: Application) : EngineListener {
                         throw RemoteError("empty", if (rootNow) "No .gguf models found in Termux's home, Download or models folder" else "No .gguf models found in Download or models. From Termux copy one there: cp ~/yourmodel.gguf ~/storage/downloads/")
                     }
                 } else ModelCatalog(transport, { settings.customUrl }) { settings.keyFor(it) }.fetch(provider)
-                main.post { modelLists[provider] = list; modelLoading = "" }
+                if (provider == "offline") offlineAll = list
+                val shown = if (provider == "offline") list.filter { File(it.id).name !in settings.modelsOff } else list
+                main.post { modelLists[provider] = shown; modelLoading = "" }
             } catch (e: RemoteError) {
                 main.post { modelError = e.message ?: "couldn't load the list"; modelLoading = "" }
             } catch (e: Exception) {

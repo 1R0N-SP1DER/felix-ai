@@ -1,0 +1,78 @@
+package com.felix.faze
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LocalCatalogTest {
+    @Test fun everyEntryIsUsable() {
+        assertEquals(LocalCatalog.all.size, LocalCatalog.all.map { it.id }.toSet().size)
+        for (m in LocalCatalog.all) {
+            assertTrue(m.url, m.url.startsWith("https://huggingface.co/") && m.url.endsWith(".gguf"))
+            assertTrue(m.file, Regex("[A-Za-z0-9_.+-]+\\.gguf").matches(m.file))
+            assertTrue(m.bytes > 100_000_000L)
+        }
+        assertEquals(2, LocalCatalog.all.count { "Uncensored" in it.tags })
+    }
+
+    @Test fun ramLimitIsConservativeByDefault() {
+        assertEquals(3000L, RamBudget.limitMb(6000, 0))
+        assertEquals(RamBudget.MAX_PCT, RamBudget.pct(99))
+        assertEquals(RamBudget.MIN_PCT, RamBudget.pct(5))
+    }
+
+    @Test fun contextShrinksToFitAndGivesUpWhenNothingFits() {
+        val gb = 1024L * 1024 * 1024
+        assertEquals(4096, RamBudget.fitCtx(gb, 3000, 4096))
+        val tight = RamBudget.fitCtx(gb, 1250, 8192)
+        assertTrue(tight in 512..4096)
+        assertTrue(RamBudget.needMb(gb, tight) <= 1250)
+        assertEquals(0, RamBudget.fitCtx(4 * gb, 3000, 4096))
+        assertTrue(RamBudget.fits(150_000_000L, 800))
+    }
+
+    @Test fun splitCoversEveryByteOnce() {
+        val p = DownloadPlan.split(1_000_000_003L, 4)
+        assertEquals(4, p.segs.size)
+        assertEquals(0L, p.segs.first().start)
+        assertEquals(1_000_000_002L, p.segs.last().end)
+        for (i in 1 until p.segs.size) assertEquals(p.segs[i - 1].end + 1, p.segs[i].start)
+        assertEquals(1, DownloadPlan.split(10_000_000L, 4).segs.size)
+    }
+
+    @Test fun savedProgressComesBackOnlyForTheSameFile() {
+        val p = DownloadPlan.split(200_000_000L, 2)
+        p.segs[0].done = 5_000_000
+        val back = DownloadPlan.fromJson(p.toJson("u"), "u", 200_000_000L)!!
+        assertEquals(5_000_000L, back.doneBytes)
+        assertNull(DownloadPlan.fromJson(p.toJson("u"), "other", 200_000_000L))
+        assertNull(DownloadPlan.fromJson(p.toJson("u"), "u", 1L))
+        assertNull(DownloadPlan.fromJson("junk", "u", 1L))
+    }
+
+    @Test fun fileNamesFromAnyAppBecomeSafeGgufNames() {
+        assertEquals("My_model-v2.gguf", ModelStore.safeName("My model-v2.gguf"))
+        assertEquals("x.gguf", ModelStore.safeName("x"))
+        assertEquals("a_b.gguf", ModelStore.safeName("/files/a(b).GGUF"))
+        assertTrue(ModelStore.plain.matches(ModelStore.safeName("weird name (1).gguf")))
+    }
+
+    @Test fun aServerRefusesAModelThatCannotFitAndShrinksATightOne() {
+        val gb = 1024L * 1024 * 1024
+        val ran = ArrayList<String>()
+        fun control(limit: Long, size: Long, notes: MutableList<String>) = LocalServerControl(
+            run = { c, _ -> ran.add(c); "" }, alive = { if (ran.any { it.contains("nohup") }) "m" else null }, binary = { "/bin/llama-server" }, threads = { 4 }, ctx = { 4096 },
+            sleep = {}, notice = { notes.add(it) }, budgetMb = { limit }, sizeOf = { size },
+        )
+        val notes = ArrayList<String>()
+        val refused = control(1000, 4 * gb, notes).ensure("/sdcard/models/big.gguf") {}
+        assertTrue(refused!!.contains("memory"))
+        assertTrue(ran.none { it.contains("nohup") })
+        assertEquals(null, control(1300, gb, notes).ensure("/sdcard/models/tight.gguf") {})
+        val cmd = ran.first { it.contains("nohup") }
+        val ctx = Regex("-c (\\d+)").find(cmd)!!.groupValues[1].toInt()
+        assertTrue(ctx < 4096)
+        assertTrue(notes.any { it.contains("context lowered") })
+    }
+}
