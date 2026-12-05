@@ -24,6 +24,7 @@ class PersonaTest {
     @Test fun standingAttitudeIsToGoTheExtraMile() {
         assertTrue(Persona.INITIATIVE.contains("Do not take the shortest route"))
         assertTrue(Persona.INITIATIVE.contains("without being asked"))
+        assertTrue(Persona.INITIATIVE.contains("misheard"))
     }
 
     @Test fun routeAdviceIsGeneralNotOneExample() {
