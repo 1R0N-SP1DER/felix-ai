@@ -13,7 +13,8 @@ class LocalCatalogTest {
             assertTrue(m.file, Regex("[A-Za-z0-9_.+-]+\\.gguf").matches(m.file))
             assertTrue(m.bytes > 100_000_000L)
         }
-        assertEquals(2, LocalCatalog.all.count { "Uncensored" in it.tags })
+        assertTrue(LocalCatalog.all.count { "Uncensored" in it.tags } >= 3)
+        assertTrue(LocalCatalog.all.all { it.group in LocalCatalog.groups })
     }
 
     @Test fun ramLimitIsConservativeByDefault() {
@@ -74,5 +75,28 @@ class LocalCatalogTest {
         val ctx = Regex("-c (\\d+)").find(cmd)!!.groupValues[1].toInt()
         assertTrue(ctx < 4096)
         assertTrue(notes.any { it.contains("context lowered") })
+    }
+
+    @Test fun hubSearchResultsAreParsed() {
+        val repos = HfSearch.parseRepos("""[{"id":"a/b-GGUF","downloads":1200},{"modelId":"c/d","downloads":5},{"downloads":1}]""")
+        assertEquals(listOf("a/b-GGUF", "c/d"), repos.map { it.id })
+        assertTrue(HfSearch.searchUrl("small model").contains("search=small+model&filter=gguf"))
+    }
+
+    @Test fun hubFilesSkipAddOnsShardsAndPutQ4First() {
+        val json = """[
+          {"type":"file","path":"x-Q8_0.gguf","size":135,"lfs":{"size":900}},
+          {"type":"file","path":"x-Q4_K_M.gguf","size":135,"lfs":{"size":500}},
+          {"type":"file","path":"x-Q2_K.gguf","size":300},
+          {"type":"file","path":"x.mmproj-f16.gguf","size":100},
+          {"type":"file","path":"big-00001-of-00002.gguf","size":100},
+          {"type":"file","path":"sub/dir/y-IQ3_XS.gguf","size":400},
+          {"type":"directory","path":"qad"},
+          {"type":"file","path":"README.md","size":9}]"""
+        val f = HfSearch.parseFiles(json)
+        assertEquals(listOf("x-Q4_K_M.gguf", "x-Q2_K.gguf", "y-IQ3_XS.gguf", "x-Q8_0.gguf"), f.map { it.name })
+        assertEquals("Q4_K_M", f.first().quant)
+        assertEquals("sub/dir/y-IQ3_XS.gguf", f[2].path)
+        assertEquals(500L, f.first().bytes)
     }
 }
