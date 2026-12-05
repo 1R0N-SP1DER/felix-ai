@@ -40,13 +40,13 @@ private fun size(bytes: Long): String = if (bytes >= 1_000_000_000L) String.form
 @Composable
 fun RamLimitRow(core: FazeCore) {
     val total = core.ramTotalMb()
-    val limit = RamBudget.limitMb(total, core.ramPct)
+    val limit = RamBudget.limitMb(total, core.ramShare)
     SettingRow("Memory limit", "The most of the phone's memory the offline AI may use. A model that does not fit is refused, and a tight one gets a shorter context, so Android does not close apps.") {}
     Slider(
-        value = core.ramPct.toFloat(), onValueChange = { core.setRamPct(it.toInt()) }, valueRange = RamBudget.MIN_PCT.toFloat()..RamBudget.MAX_PCT.toFloat(),
+        value = core.ramShare.toFloat(), onValueChange = { core.setRamPct(it.toInt()) }, valueRange = RamBudget.MIN_PCT.toFloat()..RamBudget.MAX_PCT.toFloat(),
         colors = SliderDefaults.colors(thumbColor = Palette.Accent, activeTrackColor = Palette.Accent, inactiveTrackColor = Palette.Surface2),
     )
-    Hint("${core.ramPct}% of ${RamBudget.gb(total)} = ${RamBudget.gb(limit)}" + if (core.ramPct <= RamBudget.DEFAULT_PCT) " (cautious)" else if (core.ramPct >= 70) " (risky: other apps may be closed)" else "")
+    Hint("${core.ramShare}% of ${RamBudget.gb(total)} = ${RamBudget.gb(limit)}" + if (core.ramShare <= RamBudget.DEFAULT_PCT) " (cautious)" else if (core.ramShare >= 70) " (risky: other apps may be closed)" else "")
 }
 
 /** Download, import and manage the offline models. */

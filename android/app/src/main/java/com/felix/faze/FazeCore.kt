@@ -871,10 +871,10 @@ class FazeCore(private val app: Application) : EngineListener {
 
     fun ramLimitMb(): Long = RamBudget.limitMb(ramTotalMb(), settings.offlineRamPct)
 
-    var ramPct by androidx.compose.runtime.mutableStateOf(settings.offlineRamPct)
+    var ramShare by androidx.compose.runtime.mutableStateOf(settings.offlineRamPct)
         private set
 
-    fun setRamPct(p: Int) { settings.offlineRamPct = p; ramPct = settings.offlineRamPct }
+    fun setRamPct(p: Int) { settings.offlineRamPct = p; ramShare = settings.offlineRamPct }
 
     /** Models downloaded or imported from the models page. */
     val downloader = ModelDownloader(app, okhttp3.OkHttpClient()) { main.post { loadModels("offline", force = true) } }
