@@ -135,6 +135,12 @@ private fun GeneralTab(core: FazeCore) {
                 }
             }
         }
+        var themeMode by remember { mutableStateOf(core.settings.themeMode) }
+        Column(modifier = Modifier.padding(vertical = 10.dp)) {
+            Text("Theme", color = Palette.Text, modifier = Modifier.padding(bottom = 8.dp))
+            Seg(listOf("dark" to "Dark", "light" to "Light", "black" to "Black"), themeMode, small = true) { themeMode = it; core.setThemeMode(it) }
+            Text("Black switches the pixels off on AMOLED screens.", color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
         Column(modifier = Modifier.padding(vertical = 10.dp)) {
             Text("Text size", color = Palette.Text, modifier = Modifier.padding(bottom = 8.dp))
             Seg(listOf("s" to "S", "m" to "M", "l" to "L"), core.textSize, small = true) { core.useTextSize(it) }
@@ -463,7 +469,7 @@ private fun SavedToolsCard(core: FazeCore) {
                 Text("✕", color = Palette.Muted, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { core.toolStore.remove(t.name); items = core.toolStore.list() }.padding(horizontal = 10.dp, vertical = 6.dp))
             }
             if (shown == t.name) {
-                Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xB8030610)).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).padding(10.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Bg1).border(1.dp, Palette.Line, RoundedCornerShape(12.dp)).padding(10.dp)) {
                     Text(t.code, color = Palette.Text, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 12.5.sp)
                 }
             }

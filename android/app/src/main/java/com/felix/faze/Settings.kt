@@ -219,6 +219,11 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
     }
 
     /** The look, as on the web settings page: accent colour name, text size s/m/l, font system/serif/mono, motion and greeting switches. */
+    /** dark, light or black (pure black for AMOLED screens). */
+    var themeMode: String
+        get() = text("themeMode").ifEmpty { "dark" }
+        set(value) = put("themeMode", value)
+
     var accent: String
         get() = text("accent").ifEmpty { "cyan" }
         set(value) = put("accent", value)
