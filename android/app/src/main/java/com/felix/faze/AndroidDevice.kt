@@ -118,9 +118,10 @@ class AndroidDevice(private val context: Context) : DeviceApi {
         return "Timer started for ${seconds / 60} min ${seconds % 60} s."
     }
 
-    override fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String): String {
+    override fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String, allDay: Boolean): String {
         val i = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.Events.TITLE, title)
             .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, startMillis).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+        if (allDay) i.putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
         if (location.isNotEmpty()) i.putExtra(CalendarContract.Events.EVENT_LOCATION, location)
         if (notes.isNotEmpty()) i.putExtra(CalendarContract.Events.DESCRIPTION, notes)
         launch(i, "add calendar events")

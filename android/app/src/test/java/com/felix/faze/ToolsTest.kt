@@ -101,6 +101,14 @@ class ToolsTest {
     }
 
     @Test
+    fun wholeDayEventsTakeJustADate() {
+        assertTrue(run("add_calendar_event", """{"title":"Movie release","start":"2026-12-18","all_day":true}""").ok)
+        assertTrue(run("add_calendar_event", """{"title":"Trip","start":"2026-12-20","end":"2026-12-22","all_day":true}""").ok)
+        assertEquals(listOf("allday:Movie release:86400000", "allday:Trip:259200000"), device.log)
+        assertEquals(1_797_552_000_000L, WhenParse.day("2026-12-18"))
+    }
+
+    @Test
     fun badAlarmEventAndTimerInputsAreRefusedWithAReason() {
         assertFalse(run("set_alarm", """{"time":"25:00"}""").ok)
         assertFalse(run("set_timer", """{"minutes":0}""").ok)
