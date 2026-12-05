@@ -30,8 +30,9 @@ object GgufStore {
     }
 
     fun safeName(raw: String): String {
-        val cleaned = raw.substringAfterLast('/').replace(Regex("[^A-Za-z0-9_.+-]"), "_")
-        return if (cleaned.endsWith(".gguf", ignoreCase = true)) cleaned.dropLast(5) + ".gguf" else "$cleaned.gguf"
+        val cleaned = raw.substringAfterLast('/').replace(Regex("[^A-Za-z0-9_.+-]"), "_").replace(Regex("_+"), "_")
+        val stem = (if (cleaned.endsWith(".gguf", ignoreCase = true)) cleaned.dropLast(5) else cleaned).trimEnd('.', '_').ifEmpty { "model" }
+        return "$stem.gguf"
     }
 
     /** (path, size) of every model Faze itself can see. */
