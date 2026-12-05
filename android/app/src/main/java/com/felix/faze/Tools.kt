@@ -34,7 +34,7 @@ interface DeviceApi {
     fun setAlarm(hour: Int, minute: Int, label: String, days: List<Int>): String
     fun setTimer(seconds: Int, label: String): String
     /** Opens the calendar with the event filled in, ready to save. */
-    fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String): String
+    fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String, allDay: Boolean): String
     /** Opens turn-by-turn navigation (mode: driving, walking, bicycling, transit) or just shows the place when show is true. */
     fun navigate(destination: String, mode: String, show: Boolean): String
     /** Events from now over the next [days] days (asks for the Calendar permission the first time). */
@@ -87,6 +87,14 @@ object WhenParse {
         val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
         f.isLenient = false
         f.parse(text.trim().replace('T', ' '))?.time
+    } catch (e: Exception) { null }
+
+    /** "2026-12-05" as midnight UTC, which is how the calendar stores a whole-day event, or null. */
+    fun day(text: String): Long? = try {
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        f.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        f.isLenient = false
+        f.parse(text.trim().take(10))?.time
     } catch (e: Exception) { null }
 
     private val names = mapOf("sun" to 1, "mon" to 2, "tue" to 3, "wed" to 4, "thu" to 5, "fri" to 6, "sat" to 7)
@@ -184,8 +192,8 @@ class Tools(
             Param("time", "string", "24 hour time such as 07:30"), Param("label", "string", "what the alarm is for, or an empty string"), Param("repeat", "string", "empty, daily, weekdays, weekends or mon,wed,fri")))
         out.put(tool("set_timer", "Call this for 'timer for 10 minutes'. Starts a real countdown timer in the clock app.",
             Param("minutes", "number", "length in minutes, decimals allowed"), Param("label", "string", "what the timer is for, or an empty string")))
-        out.put(tool("add_calendar_event", "Call this for 'add X to my calendar', meetings, appointments, and 'remind me on <date>' reminders. Opens the calendar with the event filled in; the user taps Save. start and end are yyyy-MM-dd HH:mm in the phone's local time: work out the date from get_current_datetime first. Leave end empty for one hour.",
-            Param("title", "string", "event title"), Param("start", "string", "yyyy-MM-dd HH:mm"), Param("end", "string", "yyyy-MM-dd HH:mm or empty"), Param("location", "string", "place or empty"), Param("notes", "string", "details or empty")))
+        out.put(tool("add_calendar_event", "Call this for 'add X to my calendar', meetings, appointments, and 'remind me on <date>' reminders. Opens the calendar with the event filled in; the user taps Save. start and end are yyyy-MM-dd HH:mm in the phone's local time: work out the date from get_current_datetime first. Leave end empty for one hour. For things that last the whole day (release dates, birthdays, holidays, deadlines without a time) set all_day to true and give just the date, yyyy-MM-dd, for start (and end for the last day, or leave it empty for one day).",
+            Param("title", "string", "event title"), Param("start", "string", "yyyy-MM-dd HH:mm"), Param("end", "string", "yyyy-MM-dd HH:mm or empty"), Param("location", "string", "place or empty"), Param("notes", "string", "details or empty"), Param("all_day", "boolean", "true for a whole-day event, then start is just yyyy-MM-dd")))
         out.put(tool("navigate", "Call this for directions, 'take me to', 'how do I get to', or 'show X on the map'. Opens Google Maps with turn-by-turn navigation to the place (or just the map when show is true). Pass the place name or address as the user said it.",
             Param("destination", "string", "place name or address"), Param("mode", "string", "driving, walking, bicycling or transit"), Param("show", "boolean", "true to only show it on the map instead of starting navigation")))
         out.put(tool("read_calendar", "Call this for 'what is on my calendar', 'am I free tomorrow', 'when is my next meeting'. Lists the user's calendar events starting now. If the phone has not allowed it yet, this asks the user on screen.",
@@ -327,13 +335,15 @@ class Tools(
                 }
                 "add_calendar_event" -> {
                     val title = args.optString("title", "").trim()
-                    val start = WhenParse.dateTime(args.optString("start", ""))
+                    val allDay = args.optBoolean("all_day", false)
                     val endText = args.optString("end", "").trim()
-                    val end = if (endText.isEmpty()) start?.plus(3_600_000L) else WhenParse.dateTime(endText)
+                    val start = if (allDay) WhenParse.day(args.optString("start", "")) else WhenParse.dateTime(args.optString("start", ""))
+                    val end = if (allDay) (if (endText.isEmpty()) start?.plus(86_400_000L) else WhenParse.day(endText)?.plus(86_400_000L))
+                        else if (endText.isEmpty()) start?.plus(3_600_000L) else WhenParse.dateTime(endText)
                     if (title.isEmpty()) fail("what is the event called?")
-                    else if (start == null || end == null) fail("start and end must look like 2026-12-05 14:30")
+                    else if (start == null || end == null) fail(if (allDay) "for an all-day event the dates must look like 2026-12-05" else "start and end must look like 2026-12-05 14:30")
                     else if (end <= start) fail("the end must be after the start")
-                    else ok(device.addEvent(title, start, end, args.optString("location", "").trim(), args.optString("notes", "").trim()))
+                    else ok(device.addEvent(title, start, end, args.optString("location", "").trim(), args.optString("notes", "").trim(), allDay))
                 }
                 "navigate" -> {
                     val place = args.optString("destination", "").trim()

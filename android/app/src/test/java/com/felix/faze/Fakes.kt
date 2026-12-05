@@ -127,7 +127,7 @@ class FakeDevice : DeviceApi {
     override fun openUrl(url: String) = hit("url:$url", "Opened $url.")
     override fun setAlarm(hour: Int, minute: Int, label: String, days: List<Int>) = hit("alarm:$hour:$minute:$label:$days", "Alarm set.")
     override fun setTimer(seconds: Int, label: String) = hit("timer:$seconds:$label", "Timer started.")
-    override fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String) = hit("event:$title:${endMillis - startMillis}", "Opened the calendar.")
+    override fun addEvent(title: String, startMillis: Long, endMillis: Long, location: String, notes: String, allDay: Boolean) = hit((if (allDay) "allday:" else "event:") + "$title:${endMillis - startMillis}", "Opened the calendar.")
     override fun navigate(destination: String, mode: String, show: Boolean) = hit("nav:$destination:$mode:$show", "Navigation started.")
     override fun readCalendar(days: Int) = hit("calendar:$days", "No events.")
     override fun findContact(name: String) = hit("contact:$name", "Tunde: +2348012345678")
