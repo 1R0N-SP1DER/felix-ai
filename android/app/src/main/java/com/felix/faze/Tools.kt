@@ -64,6 +64,8 @@ interface DeviceApi {
     fun stopAlarm(snooze: Boolean): String
     /** Stops the timer that is ringing or running. */
     fun stopTimer(): String
+    /** Opens a song-recognition app so the person can let it hear the music or sing and hum; the result is then read off the screen. */
+    fun identifySong(): String
     fun readClipboard(): String
     fun writeClipboard(text: String): String
     fun vibrate(): String
@@ -212,6 +214,7 @@ class Tools(
         out.put(tool("stop_alarm", "Call this for 'stop the alarm', 'turn off that alarm', 'snooze'. Silences the alarm that is ringing right now (or snoozes it when snooze is true). If it is still ringing afterwards, use read_screen and tap Dismiss or Stop.",
             Param("snooze", "boolean", "true to snooze instead of dismiss")))
         out.put(tool("stop_timer", "Call this for 'stop the timer', 'the timer is ringing', 'cancel my timer'. Stops the timer that is ringing or counting down. If it is still ringing afterwards, use read_screen and tap Stop."))
+        out.put(tool("identify_song", "Call this for 'what song is this', 'what is playing', 'name that tune', 'I want to hum a song'. Opens Shazam (or the Google app's Search a song) ready to listen: it hears music playing nearby, or the user can sing or hum. Then wait about 10 seconds, read_screen, and tell the user the song and artist it found."))
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -371,6 +374,7 @@ class Tools(
                 }
                 "stop_alarm" -> ok(device.stopAlarm(args.optBoolean("snooze", false)))
                 "stop_timer" -> ok(device.stopTimer())
+                "identify_song" -> ok(device.identifySong())
                 "install_app" -> {
                     val app = args.optString("app", "").trim()
                     val url = AppStore.link(app)

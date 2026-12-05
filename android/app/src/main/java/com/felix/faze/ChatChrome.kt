@@ -145,7 +145,7 @@ fun Composer(
             for (a in pending) AttachmentChip(a) { onRemove(a) }
         }
         Box(modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp)) {
-            if (value.isEmpty() && !(recording && draft().isNotEmpty())) Text(if (recording) "Listening..." else "Ask FAZE anything...", color = Palette.Muted, fontSize = 17.sp)
+            if (value.isEmpty() && draft().isEmpty()) Text(if (recording) "Listening..." else "Ask FAZE anything...", color = Palette.Muted, fontSize = 17.sp)
             if (recording && draft().isNotEmpty()) LiveDraftText(value, draft)
             else BasicTextField(
                 value = value,

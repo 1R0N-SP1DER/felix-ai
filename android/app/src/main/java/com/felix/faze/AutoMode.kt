@@ -48,9 +48,9 @@ object AutoMode {
     }
 
     // NVIDIA's free endpoint has the biggest daily allowance of the large models (Nemotron Ultra, GLM, DeepSeek), so it leads for deep work. SambaNova is a small pooled allowance, so it comes last.
-    private val casualOrder = listOf("groq", "nvidia", "openrouter", "gemini", "sambanova")
-    private val heavyOrder = listOf("nvidia", "gemini", "groq", "openrouter", "sambanova")
-    private val codingOrder = listOf("gemini", "nvidia", "groq", "openrouter", "sambanova")
+    private val casualOrder = listOf("groq", "nvidia", "openrouter", "gemini", "zai", "sambanova")
+    private val heavyOrder = listOf("nvidia", "gemini", "groq", "zai", "openrouter", "sambanova")
+    private val codingOrder = listOf("gemini", "nvidia", "groq", "zai", "openrouter", "sambanova")
 
     /**
      * What to try, in order. Online: chat prefers Groq and NVIDIA, deep work NVIDIA, code Gemini, and a provider that is out of

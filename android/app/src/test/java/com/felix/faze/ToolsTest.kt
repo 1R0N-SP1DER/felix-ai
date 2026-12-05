@@ -22,7 +22,7 @@ class ToolsTest {
     fun theSchemaListsEveryToolWithItsParameters() {
         assertEquals(
             listOf("get_current_datetime", "get_battery_status", "set_volume", "get_wifi_status", "read_clipboard", "write_clipboard", "vibrate",
-                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "set_flashlight", "set_dnd", "set_brightness", "call_phone", "send_sms", "stop_alarm", "stop_timer", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
+                "search_web", "open_url", "set_alarm", "set_timer", "add_calendar_event", "navigate", "read_calendar", "find_contact", "get_location", "read_call_log", "read_sms", "media_control", "read_notifications", "set_flashlight", "set_dnd", "set_brightness", "call_phone", "send_sms", "stop_alarm", "stop_timer", "identify_song", "open_app", "install_app", "list_apps", "get_weather", "read_screen"),
             tools.names(),
         )
         val schema = tools.schema()
@@ -92,6 +92,12 @@ class ToolsTest {
         assertTrue(run("stop_alarm", """{"snooze":true}""").ok)
         assertTrue(run("stop_timer").ok)
         assertEquals(listOf("stop-alarm:false", "stop-alarm:true", "stop-timer"), device.log)
+    }
+
+    @Test
+    fun songRecognitionOpensAnApp() {
+        assertTrue(run("identify_song").ok)
+        assertEquals(listOf("song"), device.log)
     }
 
     @Test

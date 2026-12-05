@@ -143,6 +143,7 @@ class FakeDevice : DeviceApi {
     override fun sendSms(to: String, message: String) = hit("sms:$to:$message", "Sent.")
     override fun stopAlarm(snooze: Boolean) = hit("stop-alarm:$snooze", "Stopped.")
     override fun stopTimer() = hit("stop-timer", "Stopped.")
+    override fun identifySong() = hit("song", "Opened.")
     override fun readClipboard() = hit("clip-read", "hello")
     override fun writeClipboard(text: String) = hit("clip-write:$text", "Copied to the clipboard.")
     override fun vibrate() = hit("vibrate", "Vibrated.")
