@@ -176,6 +176,7 @@ private fun styled(spans: List<Span>): AnnotatedString = buildAnnotatedString {
         Span.CODE -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace, fontSize = 13.8.sp, background = Palette.GlowSoft)) { append(s.text) }
         Span.STRONG -> withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = Color.White)) { append(s.text) }
         Span.EM -> withStyle(SpanStyle(color = Palette.Dim)) { append(s.text) }
+        Span.MATH -> withStyle(SpanStyle(fontFamily = FontFamily.Serif, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)) { append(s.text) }
         else -> append(s.text)
     }
 }
@@ -194,6 +195,7 @@ fun MarkdownBody(text: String) {
                 Text(styled(b.spans), color = Palette.Text, fontSize = 16.sp, lineHeight = 27.5.sp, fontFamily = font)
             }
             is Block.Code -> CodeBlock(b)
+            is Block.Math -> MathBlock(b.latex)
         }
     }
 }

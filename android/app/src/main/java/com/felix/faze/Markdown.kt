@@ -2,7 +2,7 @@ package com.felix.faze
 
 /** One run of text inside a line: plain, `code`, **strong** or *emphasis*. */
 data class Span(val text: String, val kind: Int = PLAIN) {
-    companion object { const val PLAIN = 0; const val CODE = 1; const val STRONG = 2; const val EM = 3 }
+    companion object { const val PLAIN = 0; const val CODE = 1; const val STRONG = 2; const val EM = 3; const val MATH = 4 }
 }
 
 sealed class Block {
@@ -11,6 +11,8 @@ sealed class Block {
     data class Para(val spans: List<Span>) : Block()
     data class Item(val ordered: Boolean, val number: Int, val spans: List<Span>) : Block()
     data class Code(val lang: String, val text: String) : Block()
+    /** A formula on its own line(s): $$ … $$ or \[ … \]. Drawn typeset in the chat, as symbols elsewhere. */
+    data class Math(val latex: String) : Block()
 }
 
 /** The markdown the web page understands (renderMarkdown in core/web/app.js): headings, bullet and numbered lists, fenced code, `code`, **bold**, *italic*. */
@@ -26,7 +28,24 @@ object Markdown {
         val code = ArrayList<String>()
         var listKind = 0 // 0 none, 1 bullets, 2 numbers
         var number = 0
+        var mathEnd = ""
+        val math = ArrayList<String>()
         for (line in src.split('\n')) {
+            if (mathEnd.isNotEmpty()) {
+                val e = line.indexOf(mathEnd)
+                if (e >= 0) { math.add(line.substring(0, e)); out.add(Block.Math(math.joinToString("\n").trim())); math.clear(); mathEnd = "" } else math.add(line)
+                continue
+            }
+            val tl = line.trim()
+            val open = if (tl.startsWith("$$")) "$$" else if (tl.startsWith("\\[")) "\\[" else ""
+            if (open.isNotEmpty()) {
+                val close = if (open == "$$") "$$" else "\\]"
+                listKind = 0
+                val e = tl.indexOf(close, open.length)
+                if (e >= 0) out.add(Block.Math(tl.substring(open.length, e).trim()))
+                else { mathEnd = close; math.add(tl.substring(open.length)) }
+                continue
+            }
             if (line.trim().startsWith("```")) {
                 if (inCode) {
                     out.add(Block.Code(lang, code.joinToString("\n")))
@@ -57,6 +76,7 @@ object Markdown {
                 else -> out.add(Block.Para(inline(line)))
             }
         }
+        if (mathEnd.isNotEmpty()) out.add(Block.Math(math.joinToString("\n").trim())) // a formula still being written
         if (inCode) out.add(Block.Code(lang, code.joinToString("\n"))) // a block left open while text is still streaming
         return out
     }
@@ -68,6 +88,18 @@ object Markdown {
         var i = 0
         while (i < t.length) {
             val c = t[i]
+            if (c == '$' || (c == '\\' && t.startsWith("\\(", i))) {
+                val paren = c == '\\'
+                val from = if (paren) i + 2 else i + 1
+                val end = if (paren) t.indexOf("\\)", from) else t.indexOf('$', from)
+                if (end > from) {
+                    val inner = t.substring(from, end)
+                    val after = if (paren) end + 2 else end + 1
+                    if (paren || (MathLite.looksLikeMath(inner) && (after >= t.length || !t[after].isDigit()))) {
+                        flush(); out.add(Span(MathLite.plain(inner), Span.MATH)); i = after; continue
+                    }
+                }
+            }
             if (c == '`') {
                 val end = t.indexOf('`', i + 1)
                 if (end > i + 1) { flush(); out.add(Span(t.substring(i + 1, end), Span.CODE)); i = end + 1; continue }

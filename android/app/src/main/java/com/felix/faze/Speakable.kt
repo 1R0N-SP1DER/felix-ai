@@ -4,6 +4,8 @@ package com.felix.faze
 object Speakable {
     const val MAX_CHARS = 1500
     private val CODE = Regex("```.*?```", RegexOption.DOT_MATCHES_ALL)
+    private val DISPLAY = Regex("\\$\\$.*?\\$\\$|\\\\\\[.*?\\\\]", RegexOption.DOT_MATCHES_ALL)
+    private val DOLLARS = Regex("\\$([^$\\n]+)\\$")
     private val INLINE = Regex("`([^`]*)`")
     private val LINK = Regex("\\[([^\\]]*)]\\([^)]*\\)")
     private val URL = Regex("https?://\\S+")
@@ -15,6 +17,8 @@ object Speakable {
     /** Reply text without markdown, code blocks and links, so the phone does not read out symbols. */
     fun clean(text: String): String {
         var t = CODE.replace(text, " ")
+        t = DISPLAY.replace(t, " equation ")
+        t = DOLLARS.replace(t) { if (MathLite.looksLikeMath(it.groupValues[1])) MathLite.plain(it.groupValues[1]) else it.value }
         t = INLINE.replace(t) { it.groupValues[1] }
         t = LINK.replace(t) { it.groupValues[1] }
         t = URL.replace(t, " link ")
@@ -28,8 +32,9 @@ object Speakable {
      */
     fun split(buffer: String, final: Boolean = false): Pair<List<String>, String> {
         var text = CODE.replace(buffer, " Code omitted. ")
+        text = DISPLAY.replace(text, " Equation. ")
         var hold = ""
-        val open = text.indexOf("```")
+        val open = listOf(text.indexOf("```"), text.indexOf("$$")).filter { it >= 0 }.minOrNull() ?: -1
         if (open >= 0) {
             hold = text.substring(open)
             text = text.substring(0, open)
