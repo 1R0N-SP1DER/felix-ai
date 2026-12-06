@@ -28,6 +28,9 @@ android {
         }
     }
 
+    // llama-server is shipped as libllama_server.so and started as a program, so Android must unpack it to disk instead of mapping it from the APK.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")
