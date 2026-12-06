@@ -150,6 +150,7 @@ class Tools(
     private val computers: Computers? = null,
     private val delegate: ((String, String) -> String)? = null,
     private val planner: ((String) -> String)? = null,
+    private val github: GitHubApi? = null,
 ) : ToolRunner {
 
     private fun tool(name: String, description: String, vararg params: Param): JSONObject {
@@ -223,6 +224,15 @@ class Tools(
             Param("snooze", "boolean", "true to snooze instead of dismiss")))
         out.put(tool("stop_timer", "Call this for 'stop the timer', 'the timer is ringing', 'cancel my timer'. Stops the timer that is ringing or counting down. If it is still ringing afterwards, use read_screen and tap Stop."))
         out.put(tool("identify_song", "Call this for 'what song is this', 'what is playing', 'name that tune', 'I want to hum a song'. Opens Shazam (or the Google app's Search a song) ready to listen: it hears music playing nearby, or the user can sing or hum. Then wait about 10 seconds, read_screen, and tell the user the song and artist it found."))
+        if (github != null && github.connected()) {
+            out.put(tool("github_repos", "Call this for 'my repos', 'what repos do I have', 'my projects on GitHub'. Lists the user's GitHub repositories (most recently pushed first)."))
+            out.put(tool("github_repo", "Call this to understand or audit a GitHub repository: description, languages, file tree, README and activity. Then read the important files with github_read_file.",
+                Param("repo", "string", "owner/name, for example 1R0N-SP1DER/felix-ai")))
+            out.put(tool("github_read_file", "Call this to read one file (or list one folder) of a GitHub repository, for example a manifest, entry point, CI workflow or config. Use it after github_repo.",
+                Param("repo", "string", "owner/name"), Param("path", "string", "path inside the repo, such as README.md or src/main.py; a folder path lists it")))
+            out.put(tool("github_commits", "Call this for recent activity on a GitHub repository: the latest commits.", Param("repo", "string", "owner/name")))
+            out.put(tool("github_issues", "Call this for the open issues of a GitHub repository.", Param("repo", "string", "owner/name")))
+        }
         out.put(tool("open_app", "Call this when the user asks to open, launch or start an app (YouTube, Spotify, Chrome, Settings...). Launches it by name.",
             Param("app", "string", "the app's name, for example YouTube or Spotify")))
         out.put(tool("install_app", "Call this to install or update an app. It opens the app's Google Play page directly, which is much faster than opening Play and searching. Pass the package id (like org.mozilla.firefox) or the app's name; if the name is not a well-known app, find its package id with search_web first. Then read_screen and tap Install.",
@@ -440,6 +450,11 @@ class Tools(
                     val city = args.optString("city", "").trim().ifEmpty { settings.weatherLocation().trim() }
                     ok(Weather.get(transport, city))
                 }
+                "github_repos" -> ok(github!!.repos())
+                "github_repo" -> ok(github!!.repo(args.optString("repo")))
+                "github_read_file" -> ok(github!!.file(args.optString("repo"), args.optString("path")))
+                "github_commits" -> ok(github!!.commits(args.optString("repo")))
+                "github_issues" -> ok(github!!.issues(args.optString("repo")))
                 "search_web" -> {
                     val query = args.optString("query", "").trim()
                     if (query.isEmpty()) fail("what should I search for?") else {

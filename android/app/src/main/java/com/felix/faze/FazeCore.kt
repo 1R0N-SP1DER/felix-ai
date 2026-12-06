@@ -638,7 +638,7 @@ class FazeCore(private val app: Application) : EngineListener {
         )
         rawTools = Tools(AndroidDevice(app), transport, settings, memory, userTools, ScreenEyes(RemoteClient(transport, Groq.BASE, { settings.groqKey }, "Groq", 700), { settings.visionModel }, { screenJpeg() }), hands, scheduler, AndroidSwitches(), liveControl,
             GeminiImages(transport, { settings.geminiKey }, { settings.imageModel }, java.io.File(app.filesDir, "images"), imageShelf),
-            WebImages(transport, { settings.tavily }, imageShelf), computers, { kind, tasks -> delegates.run(kind, tasks) }, { goal -> delegates.planRoute(goal, rawTools.names()) })
+            WebImages(transport, { settings.tavily }, imageShelf), computers, { kind, tasks -> delegates.run(kind, tasks) }, { goal -> delegates.planRoute(goal, rawTools.names()) }, GitHubApi(transport) { settings.githubToken })
         gate = GatedTools(rawTools, broker, extraTier = { name -> if (userTools.has(name)) Tier.SAFE else null }, approvalMode = { settings.approvalMode }, phoneControl = { settings.phoneControl }, locked = { settings.limitWhenLocked && LockOverlayActivity.isLocked(app) })
         gate.logger = { line -> activity.add("tool", line) }
         val tools: ToolRunner = gate
@@ -879,6 +879,54 @@ class FazeCore(private val app: Application) : EngineListener {
         private set
 
     /** Total memory of the phone, and how much of it the offline AI may use (Settings and the models page share this). */
+    val github = GitHubApi(transport) { settings.githubToken }
+
+    /** The login in progress: the short code to type on github.com, and how it is going. */
+    var ghCode by androidx.compose.runtime.mutableStateOf<GitHubAuth.Code?>(null)
+        private set
+    var ghStatus by androidx.compose.runtime.mutableStateOf("")
+        private set
+    var ghUser by androidx.compose.runtime.mutableStateOf(settings.githubUser)
+        private set
+    @Volatile private var ghGen = 0
+
+    fun connectGithub() {
+        val id = settings.githubClientId
+        if (id.isBlank()) { ghStatus = "Paste the Client ID of your GitHub app first."; return }
+        val gen = ++ghGen
+        ghStatus = "Asking GitHub for a code…"; ghCode = null
+        Thread {
+            try {
+                val code = GitHubAuth.start(transport, id)
+                if (gen != ghGen) return@Thread
+                main.post { ghCode = code; ghStatus = "Type the code on GitHub, then press Authorize." }
+                var wait = code.intervalSec
+                val until = System.currentTimeMillis() + code.expiresSec * 1000L
+                while (gen == ghGen && System.currentTimeMillis() < until) {
+                    Thread.sleep(wait * 1000L)
+                    when (val r = GitHubAuth.poll(transport, id, code.deviceCode)) {
+                        is GitHubAuth.Poll.Waiting -> {}
+                        is GitHubAuth.Poll.SlowDown -> wait += 5
+                        is GitHubAuth.Poll.Failed -> { main.post { ghCode = null; ghStatus = r.why }; return@Thread }
+                        is GitHubAuth.Poll.Done -> {
+                            settings.githubToken = r.token
+                            val who = try { github.user() } catch (e: Exception) { "" }
+                            settings.githubUser = who
+                            main.post { ghCode = null; ghUser = who; ghStatus = "Connected" }
+                            return@Thread
+                        }
+                    }
+                }
+                if (gen == ghGen) main.post { ghCode = null; ghStatus = "The code ran out of time. Tap Connect again." }
+            } catch (e: ToolFailure) { main.post { ghCode = null; ghStatus = e.message ?: "GitHub failed" } }
+            catch (e: Exception) { main.post { ghCode = null; ghStatus = "Could not reach GitHub (${e.message ?: "network error"})" } }
+        }.start()
+    }
+
+    fun cancelGithub() { ghGen++; ghCode = null; ghStatus = "" }
+
+    fun disconnectGithub() { ghGen++; settings.githubToken = ""; settings.githubUser = ""; ghUser = ""; ghCode = null; ghStatus = "" }
+
     fun ramTotalMb(): Long = try {
         val mi = android.app.ActivityManager.MemoryInfo()
         (app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).getMemoryInfo(mi)

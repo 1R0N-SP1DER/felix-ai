@@ -3,6 +3,9 @@ package com.felix.faze
 import android.content.Context
 
 /** Keys and preferences, in the app's private storage. (Keystore-backed encryption comes with the settings redesign.) */
+/** Filled in once the FAZE GitHub app is registered; until then the Client ID is pasted in Connections. */
+const val GITHUB_CLIENT_ID = ""
+
 class AppSettings(context: Context) : ToolSettings, EngineConfig {
     private val prefs = context.getSharedPreferences("faze", Context.MODE_PRIVATE)
 
@@ -188,6 +191,17 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
     var builtinEngine: Boolean
         get() = prefs.getBoolean("builtin_engine", true)
         set(value) = prefs.edit().putBoolean("builtin_engine", value).apply()
+
+    /** The Client ID of the GitHub app people log in through (it is public, not a secret), the login token, and who is connected. */
+    var githubClientId: String
+        get() = text("github_client_id").ifBlank { GITHUB_CLIENT_ID }
+        set(value) = put("github_client_id", value)
+    var githubToken: String
+        get() = text("github_token")
+        set(value) = put("github_token", value)
+    var githubUser: String
+        get() = text("github_user")
+        set(value) = put("github_user", value)
 
     var offlineCtx: Int
         get() = OfflineLimits.ctx(text("offline_ctx").toIntOrNull())
