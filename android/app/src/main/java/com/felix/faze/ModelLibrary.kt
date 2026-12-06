@@ -88,7 +88,26 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
                 Text("+", color = Palette.AccentInk, fontSize = 26.sp, fontWeight = FontWeight.Medium)
             }
         }
+        var tab by remember { mutableStateOf("discover") }
+        val installedCount = found.entries.count { File(it.key).name !in off } + found.entries.count { File(it.key).name in off }
+        Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) { Seg(listOf("discover" to "Discover", "phone" to "On this phone ($installedCount)"), tab, small = true) { tab = it } }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
+          if (tab == "phone") {
+            if (found.isEmpty() && dl.states.isEmpty()) Text("Nothing here yet. Download a model from Discover, or tap + to add a file or a link.", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+            for ((name, st) in dl.states) if (byName[name] == null) {
+                val cat = LocalCatalog.all.firstOrNull { it.file == name }
+                ModelRow(cat?.name ?: name.removeSuffix(".gguf"), cat?.tags.orEmpty(), if (cat != null) cat.blurb else "Copying into the models folder", size(st.total), true, null, false, st,
+                    { cat?.let { dl.start(it.file, it.url) } }, { dl.pause(name) }, { dl.cancel(name) }, {}, {}, {})
+            }
+            for (e in found.entries) {
+                val name = File(e.key).name
+                val cat = LocalCatalog.all.firstOrNull { it.file == name }
+                ModelRow(cat?.name ?: name.removeSuffix(".gguf"), cat?.tags.orEmpty(), cat?.blurb ?: File(e.key).parentFile?.path.orEmpty(), if (e.value > 0) size(e.value) else "",
+                    fits = e.value <= 0 || RamBudget.fits(e.value, limit), installedPath = e.key, isOff = name in off, state = null, onDownload = {}, onPause = {}, onCancel = {},
+                    onUse = { core.pickModel("offline", e.key) }, onToggle = { core.setModelOff(e.key, name !in off) }, onRemove = { confirm = e.key })
+            }
+            Box(Modifier.height(24.dp))
+          } else {
             // search comes first
             var query by remember { mutableStateOf("") }
             var repos by remember { mutableStateOf<List<HfSearch.Repo>?>(null) }
@@ -150,22 +169,11 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
                 if (showBig) for (m in picks.tooBig) entry(m.name, m.tags, m.blurb, m.file, m.url, m.bytes)
             }
 
-            // what is already here
-            val others = found.entries.filter { File(it.key).name !in listed }
-            val importing = dl.states.filter { it.key !in listed && byName[it.key] == null }
-            if (others.isNotEmpty() || importing.isNotEmpty()) Text("YOUR OWN MODELS", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
-            for ((name, st) in importing) ModelRow(name.removeSuffix(".gguf"), emptyList(), "Copying into the models folder", "", true, null, false, st, {}, {}, { dl.cancel(name) }, {}, {}, {})
-            for (e in others) {
-                val name = File(e.key).name
-                ModelRow(name.removeSuffix(".gguf"), emptyList(), File(e.key).parentFile?.path.orEmpty(), if (e.value > 0) size(e.value) else "", fits = e.value <= 0 || RamBudget.fits(e.value, limit),
-                    installedPath = e.key, isOff = name in off, state = null, onDownload = {}, onPause = {}, onCancel = {}, onUse = { core.pickModel("offline", e.key) },
-                    onToggle = { core.setModelOff(e.key, name !in off) }, onRemove = { confirm = e.key })
-            }
-
             Text("MEMORY", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
             RamLimitRow(core)
             Hint("Models are saved in /sdcard/models. Downloads use four connections each, several can run at once, and a stopped or dropped download carries on from where it was.")
             Box(Modifier.height(30.dp))
+          }
         }
     }
 

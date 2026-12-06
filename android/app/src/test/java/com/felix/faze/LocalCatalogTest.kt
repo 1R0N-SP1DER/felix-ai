@@ -122,4 +122,12 @@ class LocalCatalogTest {
         assertEquals(null, LinkDownload.parse("https://x.org/m.zip"))
         assertEquals(null, LinkDownload.parse("not a link"))
     }
+
+    @Test fun testFilesAndVisionAddOnsAreNotModels() {
+        assertTrue(LocalLlama.isNotAModel("ggml-vocab-llama-bpe.gguf"))
+        assertTrue(LocalLlama.isNotAModel("x.mmproj-f16.gguf"))
+        assertTrue(!LocalLlama.isNotAModel("LFM2.5-230M-Q4_K_M.gguf"))
+        val out = LocalLlama.parseModels("/sdcard/models/ggml-vocab-qwen2.gguf\n/sdcard/models/real-Q4_K_M.gguf")
+        assertEquals(listOf("/sdcard/models/real-Q4_K_M.gguf"), out.map { it.id })
+    }
 }
