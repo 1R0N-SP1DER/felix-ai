@@ -83,9 +83,18 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
             onUse = { have?.let { core.pickModel("offline", it.key) } }, onToggle = { have?.let { core.setModelOff(it.key, file !in off) } }, onRemove = { have?.let { confirm = it.key } })
     }
 
-    Box(Modifier.fillMaxSize().background(Palette.Bg)) {
-    Column(Modifier.fillMaxSize()) {
-        PageHeader("Models", onBack)
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        PageHeader("Models", onBack) {
+            // the plus is drawn, not typed, so it sits exactly in the middle of the circle
+            val ink = Palette.AccentInk
+            Box(Modifier.size(38.dp).clip(CircleShape).background(Palette.Accent).clickable { adding = true }, contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Canvas(Modifier.size(38.dp)) {
+                    val c = center; val arm = 7.dp.toPx(); val w = 2.4.dp.toPx()
+                    drawLine(ink, androidx.compose.ui.geometry.Offset(c.x - arm, c.y), androidx.compose.ui.geometry.Offset(c.x + arm, c.y), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(ink, androidx.compose.ui.geometry.Offset(c.x, c.y - arm), androidx.compose.ui.geometry.Offset(c.x, c.y + arm), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+        }
         var tab by remember { mutableStateOf("discover") }
         val installedCount = found.entries.count { File(it.key).name !in off } + found.entries.count { File(it.key).name in off }
         Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) { Seg(listOf("discover" to "Discover", "phone" to "On this phone ($installedCount)"), tab, small = true) { tab = it } }
@@ -104,7 +113,7 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
                     fits = e.value <= 0 || RamBudget.fits(e.value, limit), installedPath = e.key, isOff = name in off, state = null, onDownload = {}, onPause = {}, onCancel = {},
                     onUse = { core.pickModel("offline", e.key) }, onToggle = { core.setModelOff(e.key, name !in off) }, onRemove = { confirm = e.key })
             }
-            Box(Modifier.height(90.dp))
+            Box(Modifier.height(24.dp))
           } else {
             // search comes first
             var query by remember { mutableStateOf("") }
@@ -170,16 +179,10 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
             Text("MEMORY", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
             RamLimitRow(core)
             Hint("Models are saved in /sdcard/models. Downloads use four connections each, several can run at once, and a stopped or dropped download carries on from where it was.")
-            Box(Modifier.height(100.dp))
+            Box(Modifier.height(30.dp))
           }
         }
     }
-    Box(
-        Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 26.dp).size(58.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(Palette.Accent).clickable { adding = true },
-        contentAlignment = Alignment.Center,
-    ) { Text("+", color = Palette.AccentInk, fontSize = 30.sp, fontWeight = FontWeight.Medium) }
-    }
-
     if (adding) {
         var link by remember { mutableStateOf("") }
         var linkError by remember { mutableStateOf("") }
