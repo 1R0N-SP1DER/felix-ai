@@ -125,6 +125,8 @@ fun FazeRoot(vm: ChatViewModel = viewModel()) {
                 onModels = { page = "models"; scope.launch { drawer.close() } },
                 onDownloads = { page = "downloads"; scope.launch { drawer.close() } },
                 onConnections = { page = "connections"; scope.launch { drawer.close() } },
+                onPersonality = { page = "personality"; scope.launch { drawer.close() } },
+                onSkills = { page = "skills"; scope.launch { drawer.close() } },
                 onActivity = { page = "activity"; scope.launch { drawer.close() } },
                 onPcRemote = { deviceId = core.deviceRows().firstOrNull { it.connected }?.id ?: ""; page = "pcremote"; scope.launch { drawer.close() } },
                 onClose = { scope.launch { drawer.close() } },
@@ -134,6 +136,8 @@ fun FazeRoot(vm: ChatViewModel = viewModel()) {
         if (page == "devices") DevicesScreen(core, { page = "" }, onOpen = { deviceId = it; page = if (core.isPhone(it)) "phoneremote" else "device" }, onPad = { page = "btpad" })
         else if (page == "models") ModelsScreen(core, { page = "" }, { page = "downloads" })
         else if (page == "downloads") DownloadsScreen(core) { page = "models" }
+        else if (page == "personality") PersonalityScreen(core) { page = "" }
+        else if (page == "skills") SkillsScreen(core) { page = "" }
         else if (page == "connections") ConnectionsScreen(core) { page = "" }
         else if (page == "btpad") BtPadScreen(core) { page = "devices" }
         else if (page == "phoneremote") PhoneRemoteScreen(core, deviceId) { page = "devices" }

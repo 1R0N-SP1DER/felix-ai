@@ -183,6 +183,18 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         set(value) = prefs.edit().putInt("offline_ram_pct", RamBudget.pct(value)).apply()
 
     /** File names of offline models that are switched off: kept on the phone but not offered anywhere. */
+    var personalityTone: String
+        get() = text("personality_tone")
+        set(value) = put("personality_tone", value)
+
+    var personalityCustom: String
+        get() = text("personality_custom")
+        set(value) = put("personality_custom", value)
+
+    var skillsJson: String
+        get() = text("skills_json")
+        set(value) = put("skills_json", value)
+
     var modelsOff: Set<String>
         get() = text("models_off").split('\n').filter { it.isNotBlank() }.toSet()
         set(value) = put("models_off", value.joinToString("\n"))
