@@ -70,7 +70,7 @@ fun ChatDrawer(core: FazeCore, onNew: () -> Unit, onOpen: (String) -> Unit, onSe
     var deleting by remember { mutableStateOf<ChatRecord?>(null) }
     var moving by remember { mutableStateOf<ChatRecord?>(null) }
     val groups = ChatGroups.group(core.chats.toList(), startOfToday(), query)
-    val name = core.settings.user.ifEmpty { "You" }
+    val name = core.profileRev.let { core.settings.user.ifEmpty { "You" } }
 
     ModalDrawerSheet(
         modifier = Modifier.width(minOf(cfg.screenWidthDp * 0.86f, 330f).dp),
@@ -157,9 +157,7 @@ fun ChatDrawer(core: FazeCore, onNew: () -> Unit, onOpen: (String) -> Unit, onSe
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(accentGradient()), contentAlignment = Alignment.Center) {
-                        Text(name.take(1).uppercase(), color = Palette.AccentInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
+                    Avatar(core, 30.dp, 13.sp)
                     Text(name, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 }

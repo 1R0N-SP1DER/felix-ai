@@ -116,6 +116,19 @@ fun SettingsScreen(core: FazeCore, onBack: () -> Unit) {
 @Composable
 private fun GeneralTab(core: FazeCore) {
     var accent by remember { mutableStateOf(core.settings.accent) }
+    SettingsCard("Profile") {
+        var name by remember { mutableStateOf(core.settings.user) }
+        val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri -> if (uri != null) core.setProfilePhoto(uri) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(vertical = 6.dp)) {
+            Avatar(core, 64.dp, 26.sp, Modifier.clickable { pick.launch("image/*") })
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Change photo", color = Palette.Accent, fontSize = 14.sp, modifier = Modifier.clickable { pick.launch("image/*") }.padding(vertical = 4.dp))
+                if (ProfilePhoto.file(androidx.compose.ui.platform.LocalContext.current).isFile && core.profileRev >= 0) Text("Remove photo", color = Palette.Dim, fontSize = 13.sp, modifier = Modifier.clickable { core.clearProfilePhoto() }.padding(vertical = 4.dp))
+            }
+        }
+        SettingRow("Name", "What Faze calls you, and the name shown in the sidebar. Just for you, it is not an account.") {}
+        FieldBox(name, false, Modifier.fillMaxWidth()) { name = it; core.setUserName(it) }
+    }
     SettingsCard("Look") {
         SettingRow("Accent") {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
