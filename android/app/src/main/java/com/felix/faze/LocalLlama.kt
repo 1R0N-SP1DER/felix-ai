@@ -75,13 +75,13 @@ object LocalLlama {
             (if (gpuLayers > 0) " -ngl ${gpuLayers.coerceAtMost(99)}" else "") + " --jinja --host 127.0.0.1 --port $PORT >'$log' 2>&1 &"
 
     /** True while the server process is still running (pgrep prints a pid). */
-    fun runningCommand() = "pgrep -f 'port $PORT'"
+    fun runningCommand() = "pgrep -f '[p]ort $PORT'"
 
     /** What the server's log says about the GPU: a line about offloading layers or the device it found, or empty. */
     fun gpuNote(log: String): String = log.lines().map { it.trim() }
         .lastOrNull { it.contains("offloaded", true) || it.contains("Vulkan", true) || it.contains("OpenCL", true) || it.contains("Adreno", true) || it.contains("Mali", true) }.orEmpty().take(160)
 
-    fun stopCommand() = "pkill -f 'port $PORT'"
+    fun stopCommand() = "pkill -f '[p]ort $PORT'"
 
     /** The id of the model the server reports, or null if the answer is not a model list. */
     fun parseServed(json: String): String? = try {
@@ -243,7 +243,7 @@ class LocalServerControl(
             sleep(500)
             waited += 500
             if (alive() != null) return null
-            if (useGpu && !termux && waited % 5000 == 0L && waited >= 5000) {
+            if ((useGpu || bundled) && !termux && waited % 5000 == 0L && waited >= 5000) {
                 val pid = try { run(LocalLlama.runningCommand(), 3000).trim() } catch (e: Exception) { "x" }
                 if (pid.isEmpty()) { started = null; return tailOf("the server stopped while loading") }
             }

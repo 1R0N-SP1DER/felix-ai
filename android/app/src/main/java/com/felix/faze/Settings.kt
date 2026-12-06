@@ -4,7 +4,7 @@ import android.content.Context
 
 /** Keys and preferences, in the app's private storage. (Keystore-backed encryption comes with the settings redesign.) */
 /** Filled in once the FAZE GitHub app is registered; until then the Client ID is pasted in Connections. */
-const val GITHUB_CLIENT_ID = ""
+const val GITHUB_CLIENT_ID = "Iv23liht6EjeVHltIEsn"
 
 class AppSettings(context: Context) : ToolSettings, EngineConfig {
     private val prefs = context.getSharedPreferences("faze", Context.MODE_PRIVATE)
