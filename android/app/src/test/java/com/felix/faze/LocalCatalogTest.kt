@@ -99,4 +99,27 @@ class LocalCatalogTest {
         assertEquals("sub/dir/y-IQ3_XS.gguf", f[2].path)
         assertEquals(500L, f.first().bytes)
     }
+
+    @Test fun aSmallPhoneIsOnlyShownWhatFitsAndGetsAClearBestPick() {
+        val small = Recommend.forPhone(LocalCatalog.all, 1500)
+        assertTrue(small.fit.all { RamBudget.fits(it.bytes, 1500) })
+        assertTrue(small.tooBig.any { it.id == "qwen3-8b" })
+        assertTrue(small.fit.none { it.id == "qwen3-8b" })
+        assertEquals(small.best, small.fit.first())
+        assertTrue(small.best!!.group != "Uncensored")
+        val big = Recommend.forPhone(LocalCatalog.all, 9000)
+        assertEquals("qwen3-8b", big.best!!.id)
+        assertTrue(big.tooBig.isEmpty())
+        assertEquals("qwen35-4b-abl", big.bestUncensored!!.id)
+        assertEquals(LocalCatalog.all.size, big.fit.size)
+    }
+
+    @Test fun pastedLinksBecomeAFileNameAndAnAddress() {
+        assertEquals("m.gguf" to "https://x.org/a/m.gguf?download=true", LinkDownload.parse(" https://x.org/a/m.gguf?download=true ")!!)
+        assertEquals("https://huggingface.co/a/b/resolve/main/q.Q4_K_M.gguf", LinkDownload.parse("https://huggingface.co/a/b/blob/main/q.Q4_K_M.gguf")!!.second)
+        assertEquals("My_model.gguf", LinkDownload.parse("https://x.org/My%20model.gguf")!!.first)
+        assertEquals(null, LinkDownload.parse("http://x.org/m.gguf"))
+        assertEquals(null, LinkDownload.parse("https://x.org/m.zip"))
+        assertEquals(null, LinkDownload.parse("not a link"))
+    }
 }

@@ -53,6 +53,34 @@ object LocalCatalog {
     fun byId(id: String) = all.firstOrNull { it.id == id }
 }
 
+/** Which catalogue models suit this phone: the ones that fit its memory limit first (a clear best pick on top), the rest set aside. */
+object Recommend {
+    class Picks(val best: CatalogModel?, val bestUncensored: CatalogModel?, val fit: List<CatalogModel>, val tooBig: List<CatalogModel>)
+
+    /** "Comfortable" is a model that uses at most 80% of the limit at a normal context, so the phone keeps room for everything else. */
+    fun forPhone(models: List<CatalogModel>, limitMb: Long): Picks {
+        val fits = models.filter { RamBudget.fits(it.bytes, limitMb) }
+        val tooBig = models.filter { it !in fits }.sortedBy { it.bytes }
+        fun comfy(m: CatalogModel) = RamBudget.needMb(m.bytes, 2048) <= limitMb * 8 / 10
+        val best = fits.filter { it.group != "Uncensored" && it.group != "Coding" && comfy(it) }.maxByOrNull { it.bytes }
+        val uncensored = fits.filter { it.group == "Uncensored" && comfy(it) }.maxByOrNull { it.bytes }
+        val rest = fits.filter { it != best && it != uncensored }.sortedWith(compareBy<CatalogModel> { LocalCatalog.groups.indexOf(it.group) }.thenByDescending { it.bytes })
+        return Picks(best, uncensored, listOfNotNull(best, uncensored) + rest, tooBig)
+    }
+}
+
+/** A pasted link straight to a .gguf file: the name it will be saved under and the address to fetch. Hugging Face "blob" page links are turned into download links. */
+object LinkDownload {
+    fun parse(raw: String): Pair<String, String>? {
+        val text = raw.trim()
+        if (!text.startsWith("https://")) return null
+        val url = if (text.startsWith("https://huggingface.co/") && text.contains("/blob/")) text.replace("/blob/", "/resolve/") else text
+        val last = try { java.net.URLDecoder.decode(url.substringBefore('?').substringBefore('#').substringAfterLast('/'), "UTF-8") } catch (e: Exception) { return null }
+        if (!last.endsWith(".gguf", ignoreCase = true)) return null
+        return GgufStore.safeName(last) to url
+    }
+}
+
 /** Searching Hugging Face for GGUF models, so the catalogue is never a closed list. */
 object HfSearch {
     class Repo(val id: String, val downloads: Long)
