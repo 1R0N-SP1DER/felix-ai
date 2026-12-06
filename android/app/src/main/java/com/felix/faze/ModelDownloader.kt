@@ -54,6 +54,9 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
 
     /** Keyed by the file name the model will have. */
     val states = mutableStateMapOf<String, Dl>()
+    /** Files finished since the app opened, newest first, for the Downloads page. */
+    val finished = androidx.compose.runtime.mutableStateListOf<String>()
+    private fun done(file: String) { finished.remove(file); finished.add(0, file) }
     private val flags = ConcurrentHashMap<String, AtomicBoolean>()
 
     fun activeCount() = flags.size
@@ -171,7 +174,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
         try { meta.writeText(plan.toJson(url)) } catch (_: Exception) { }
         when {
             plan.complete && part.length() == total -> {
-                if (part.renameTo(out)) { meta.delete(); states.remove(file); onFinished() } else fail(file, total, total, "could not save the finished file")
+                if (part.renameTo(out)) { meta.delete(); states.remove(file); done(file); onFinished() } else fail(file, total, total, "could not save the finished file")
             }
             failure.get() != null -> fail(file, plan.doneBytes, total, failure.get()!!)
             else -> states[file] = Dl(St.PAUSED, plan.doneBytes, total)
@@ -215,7 +218,7 @@ class ModelDownloader(private val app: Application, client: OkHttpClient, privat
                         }
                     }
                 }
-                if (part.renameTo(File(dir, file))) { states.remove(file); onFinished() } else fail(file, copied, size, "could not save the file")
+                if (part.renameTo(File(dir, file))) { states.remove(file); done(file); onFinished() } else fail(file, copied, size, "could not save the file")
             } catch (e: Exception) {
                 part.delete()
                 fail(file, 0, size, "could not copy it: ${e.message ?: e.javaClass.simpleName}")

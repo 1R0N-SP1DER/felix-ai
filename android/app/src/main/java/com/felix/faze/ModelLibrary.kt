@@ -58,7 +58,7 @@ fun RamLimitRow(core: FazeCore) {
 
 /** The Models page: search first, then what suits this phone, then what is already here. The + button adds a file or a link of your own. */
 @Composable
-fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
+fun ModelsScreen(core: FazeCore, onBack: () -> Unit, onDownloads: () -> Unit = {}) {
     val context = LocalContext.current
     val dl = core.downloader
     LaunchedEffect(Unit) { dl.scanPending(); core.loadModels("offline") }
@@ -85,6 +85,7 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         PageHeader("Models", onBack) {
+            if (dl.states.isNotEmpty()) Text("Downloads (${dl.states.size})", color = Palette.Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onDownloads() }.padding(horizontal = 10.dp, vertical = 8.dp))
             // the plus is drawn, not typed, so it sits exactly in the middle of the circle
             val ink = Palette.AccentInk
             Box(Modifier.size(38.dp).clip(CircleShape).background(Palette.Accent).clickable { adding = true }, contentAlignment = Alignment.Center) {
