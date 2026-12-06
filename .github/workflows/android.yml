@@ -8,11 +8,61 @@ on:
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
+env:
+  # The llama.cpp release that is compiled into the app as its built-in offline engine.
+  LLAMA_TAG: b11669
+
 jobs:
+  llama-server:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look for a finished build of this llama.cpp release
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: libllama_server.so
+          key: llama-server-${{ env.LLAMA_TAG }}-v1
+
+      - name: Get llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ${{ env.LLAMA_TAG }}
+          path: llama.cpp
+
+      # Plain 64-bit ARM code with no special instructions, so it runs on every phone (including older ones such as the Redmi 10C).
+      - name: Build llama-server for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          cmake -S llama.cpp -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
+          cmake --build build --target llama-server -j"$(nproc)"
+          cp build/bin/llama-server libllama_server.so
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" libllama_server.so
+          ls -l libllama_server.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libllama_server
+          path: libllama_server.so
+          if-no-files-found: error
+
   build:
+    needs: llama-server
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Add the built-in offline engine to the app
+        uses: actions/download-artifact@v4
+        with:
+          name: libllama_server
+          path: android/app/src/main/jniLibs/arm64-v8a
 
       - uses: actions/setup-java@v4
         with:

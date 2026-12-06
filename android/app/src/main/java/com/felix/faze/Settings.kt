@@ -184,6 +184,11 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("models_off").split('\n').filter { it.isNotBlank() }.toSet()
         set(value) = put("models_off", value.joinToString("\n"))
 
+    /** Run offline models with the engine built into Faze (when this build has one) instead of root or Termux. */
+    var builtinEngine: Boolean
+        get() = prefs.getBoolean("builtin_engine", true)
+        set(value) = prefs.edit().putBoolean("builtin_engine", value).apply()
+
     var offlineCtx: Int
         get() = OfflineLimits.ctx(text("offline_ctx").toIntOrNull())
         set(value) = put("offline_ctx", OfflineLimits.ctx(value).toString())

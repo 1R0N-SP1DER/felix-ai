@@ -555,9 +555,25 @@ class FazeCore(private val app: Application) : EngineListener {
         budgetMb = { ramLimitMb() },
         sizeOf = { p -> File(p).length() },
     )
+    /** The engine inside the app: the same server, started by the app itself. Used first when this build has it. */
+    private val bundledServer: LocalServer = LocalServerControl(
+        run = { cmd, ms -> BundledLlama.sh(cmd, ms) },
+        alive = { llamaAlive() },
+        binary = { BundledLlama.binary(app)?.path },
+        threads = { settings.offlineThreads },
+        ctx = { settings.offlineCtx },
+        gpu = { settings.offlineGpuLayers },
+        notice = { activity.add("model", it); if (it.startsWith("GPU") || it.contains("CPU")) settings.offlineGpuStatus = it },
+        budgetMb = { ramLimitMb() },
+        sizeOf = { p -> File(p).length() },
+        bundled = true,
+        logPath = BundledLlama.log(app),
+    )
+    private fun useBundled() = settings.builtinEngine && BundledLlama.available(app)
+    private fun serverNow(): LocalServer = if (useBundled()) bundledServer else if (rootNow) rootServer else termuxServer
     private val localServer: LocalServer = object : LocalServer {
-        override fun ensure(model: String, onWait: (String) -> Unit): String? = (if (rootNow) rootServer else termuxServer).ensure(model, onWait)
-        override fun stop() { try { if (rootNow) rootServer.stop() else termuxServer.stop() } catch (_: Exception) { } }
+        override fun ensure(model: String, onWait: (String) -> Unit): String? = serverNow().ensure(model, onWait)
+        override fun stop() { try { bundledServer.stop(); if (rootNow) rootServer.stop() else termuxServer.stop() } catch (_: Exception) { } }
     }
 
     /** This phone's own offline model, also what other devices use when they borrow it. */

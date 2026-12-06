@@ -399,6 +399,13 @@ private fun AgentTab(core: FazeCore) {
         }
     }
     SettingsCard("Offline model") {
+        val engineCtx = androidx.compose.ui.platform.LocalContext.current
+        if (BundledLlama.available(engineCtx)) {
+            var builtin by remember { mutableStateOf(core.settings.builtinEngine) }
+            SettingRow("Built-in engine", "Runs offline models inside Faze: no Termux, no root, nothing to install. Turn it off only to use your own llama.cpp from Termux or root.") {
+                FazeSwitch(builtin, { builtin = it; core.settings.builtinEngine = it })
+            }
+        } else Hint("This build has no built-in engine, so offline models need root or Termux.")
         var threads by remember { mutableStateOf(core.settings.offlineThreads.toString()) }
         var ctxSize by remember { mutableStateOf(core.settings.offlineCtx.toString()) }
         SettingRow("Threads", "CPU cores the model uses. Fewer is gentler on the phone and its memory; more is faster") {}

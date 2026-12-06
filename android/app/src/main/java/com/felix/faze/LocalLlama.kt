@@ -67,9 +67,9 @@ object LocalLlama {
     }
 
     /** Starts the server in the background. One slot and a small context keep the memory down. */
-    fun serverCommand(bin: String, model: String, threads: Int, ctx: Int, gpuLayers: Int = 0, termux: Boolean = false): String =
-        (if (termux) "" else "LD_LIBRARY_PATH=$TERMUX/usr/lib ") + "nohup $bin -m $model -c ${ctx.coerceIn(512, 8192)} -t ${threads.coerceIn(1, 8)} -np 1" +
-            (if (gpuLayers > 0) " -ngl ${gpuLayers.coerceAtMost(99)}" else "") + " --jinja --host 127.0.0.1 --port $PORT >${if (termux) TERMUX_LOG else LOG} 2>&1 &"
+    fun serverCommand(bin: String, model: String, threads: Int, ctx: Int, gpuLayers: Int = 0, termux: Boolean = false, bundled: Boolean = false, log: String = if (termux) TERMUX_LOG else LOG): String =
+        (if (termux || bundled) "" else "LD_LIBRARY_PATH=$TERMUX/usr/lib ") + "nohup " + (if (bundled) "'$bin'" else bin) + " -m $model -c ${ctx.coerceIn(512, 8192)} -t ${threads.coerceIn(1, 8)} -np 1" +
+            (if (gpuLayers > 0) " -ngl ${gpuLayers.coerceAtMost(99)}" else "") + " --jinja --host 127.0.0.1 --port $PORT >'$log' 2>&1 &"
 
     /** True while the server process is still running (pgrep prints a pid). */
     fun runningCommand() = "pgrep -f 'port $PORT'"
@@ -183,6 +183,9 @@ class LocalServerControl(
     /** The most memory the model may use in MB (0 = no limit), and how big a model file is in bytes (0 = unknown). A model that cannot fit is refused, a tight one gets a smaller context. */
     private val budgetMb: () -> Long = { 0 },
     private val sizeOf: (String) -> Long = { 0 },
+    /** The engine inside the app: started by the app itself, with its own log file. */
+    private val bundled: Boolean = false,
+    private val logPath: String = LocalLlama.LOG,
 ) : LocalServer {
     @Volatile private var ctxCap = 0
     @Volatile private var started: String? = null
@@ -196,7 +199,7 @@ class LocalServerControl(
             if (started == model || (started == null && up.contains(name))) { started = model; return null }
             stop()
         }
-        val bin = binary() ?: return "llama-server was not found in Termux (build llama.cpp there first)"
+        val bin = binary() ?: return if (bundled) "the built-in engine is missing from this build of Faze" else "llama-server was not found in Termux (build llama.cpp there first)"
         ctxCap = 0
         val limit = budgetMb()
         val size = if (limit > 0) sizeOf(model) else 0L
@@ -217,7 +220,7 @@ class LocalServerControl(
             err = launch(bin, model, 0, onWait)
         }
         if (err == null && useGpu && !gpuBroken) {
-            val note = try { LocalLlama.gpuNote(run("tail -n 200 ${LocalLlama.LOG}", 4000)) } catch (e: Exception) { "" }
+            val note = try { LocalLlama.gpuNote(run("tail -n 200 '$logPath'", 4000)) } catch (e: Exception) { "" }
             if (note.isNotEmpty()) notice("GPU: $note")
         }
         return err
@@ -227,9 +230,9 @@ class LocalServerControl(
     private fun launch(bin: String, model: String, layers: Int, onWait: (String) -> Unit): String? {
         val useGpu = layers > 0
         try {
-            run(LocalLlama.serverCommand(bin, model, threads(), if (ctxCap > 0) minOf(ctx(), ctxCap) else ctx(), layers, termux), 8000)
+            run(LocalLlama.serverCommand(bin, model, threads(), if (ctxCap > 0) minOf(ctx(), ctxCap) else ctx(), layers, termux, bundled, if (bundled) logPath else if (termux) LocalLlama.TERMUX_LOG else LocalLlama.LOG), 8000)
         } catch (e: Exception) {
-            return "could not start the model server: ${e.message ?: e.javaClass.simpleName}" + if (termux) "" else " (is root granted?)"
+            return "could not start the model server: ${e.message ?: e.javaClass.simpleName}" + if (termux || bundled) "" else " (is root granted?)"
         }
         started = model
         var waited = 0L
@@ -247,7 +250,7 @@ class LocalServerControl(
     }
 
     private fun tailOf(what: String): String {
-        val tail = try { run("tail -n 4 ${LocalLlama.LOG}", 4000).trim().replace('\n', ' ').take(200) } catch (e: Exception) { "" }
+        val tail = try { run("tail -n 4 '$logPath'", 4000).trim().replace('\n', ' ').take(200) } catch (e: Exception) { "" }
         return what + if (tail.isNotEmpty()) " ($tail)" else " (it may have been killed for memory)"
     }
 
