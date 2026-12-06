@@ -55,7 +55,7 @@ fun ConnectionsScreen(core: FazeCore, onBack: () -> Unit) {
                     if (core.ghStatus.isNotEmpty()) Text(core.ghStatus, color = if (core.ghStatus.startsWith("Type") || core.ghStatus.startsWith("Asking")) Palette.Dim else Palette.Bad, fontSize = 13.sp)
                     if (GITHUB_CLIENT_ID.isBlank()) {
                         var id by remember { mutableStateOf(core.settings.githubClientId) }
-                        Text("Setup, one time: create a free GitHub app at github.com/settings/apps/new, tick \\"Enable Device Flow\\", give it read-only access to Contents, Metadata and Issues, then paste its Client ID here.", color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text("Setup, one time: create a free GitHub app at github.com/settings/apps/new, tick \"Enable Device Flow\", give it read-only access to Contents, Metadata and Issues, then paste its Client ID here.", color = Palette.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
                         FieldBox(id, false, Modifier.fillMaxWidth()) { id = it; core.settings.githubClientId = it }
                     }
                 }
