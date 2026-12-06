@@ -704,7 +704,8 @@ class FazeCore(private val app: Application) : EngineListener {
         liveTools = SpeechAwareTools(tools, { true }, speakingNow, { bubbleReady() })
         engine = ChatEngine(Agent(client, SpeechAwareTools(tools, { voiceActive }, speakingNow, { bubbleReady() }), router = router, recipes = recipes, offline = { offlineNow() }), object : EngineConfig by settings {
             override fun answeredBy(): String = this@FazeCore.answeredBy
-            override fun memoryBlock(): String = if (settings.useMemory && !(settings.limitWhenLocked && LockOverlayActivity.isLocked(app))) memory.promptBlock(settings.user) else ""
+            override fun memoryBlock(): String = (if (settings.useMemory && !(settings.limitWhenLocked && LockOverlayActivity.isLocked(app))) memory.promptBlock(settings.user) else "") +
+                Customization.block(settings.personalityTone, settings.personalityCustom, Customization.decode(settings.skillsJson))
             override fun speak(): Boolean = settings.speakReplies || nextAloud
         }, speaker, { block -> main.post { block() } }, executor, messages, this)
         engine.takeImages = { imageShelf.take() }
