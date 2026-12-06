@@ -203,6 +203,16 @@ class AppSettings(context: Context) : ToolSettings, EngineConfig {
         get() = text("github_user")
         set(value) = put("github_user", value)
 
+    /** auto, cpu or gpu: which build of the built-in engine to run. */
+    var engineMode: String
+        get() = text("engine_mode").ifEmpty { "auto" }
+        set(value) = put("engine_mode", value)
+
+    /** What the speed test found on this phone: "cpu", "gpu" or "" before it has run. */
+    var engineBest: String
+        get() = text("engine_best")
+        set(value) = put("engine_best", value)
+
     var offlineCtx: Int
         get() = OfflineLimits.ctx(text("offline_ctx").toIntOrNull())
         set(value) = put("offline_ctx", OfflineLimits.ctx(value).toString())

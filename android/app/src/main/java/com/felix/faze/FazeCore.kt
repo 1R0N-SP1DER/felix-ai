@@ -559,20 +559,76 @@ class FazeCore(private val app: Application) : EngineListener {
     private val bundledServer: LocalServer = LocalServerControl(
         run = { cmd, ms -> BundledLlama.sh(cmd, ms) },
         alive = { llamaAlive() },
-        binary = { BundledLlama.binary(app)?.path },
+        binary = { BundledLlama.binary(app, engineNow())?.path },
         threads = { settings.offlineThreads },
         ctx = { settings.offlineCtx },
-        gpu = { settings.offlineGpuLayers },
+        gpu = { if (engineNow() == EnginePick.GPU) 99 else 0 },
         notice = { activity.add("model", it); if (it.startsWith("GPU") || it.contains("CPU")) settings.offlineGpuStatus = it },
         budgetMb = { ramLimitMb() },
         sizeOf = { p -> File(p).length() },
         bundled = true,
         logPath = BundledLlama.log(app),
     )
+    /** Set when the GPU engine would not start on this phone, so the CPU one is used from then on. */
+    @Volatile private var gpuBroken = false
+    @Volatile private var engineForce: String? = null
+    private fun engineNow(): String = engineForce ?: EnginePick.choose(settings.engineMode, settings.engineBest, BundledLlama.hasGpu(app), gpuBroken)
+
+    var speedResult by androidx.compose.runtime.mutableStateOf("")
+        private set
+    var speedRunning by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun setEngineMode(mode: String) { settings.engineMode = mode; try { localServer.stop() } catch (_: Exception) { } }
+
+    /** Runs the same short answer on the CPU engine and on the GPU engine and keeps whichever is faster on this phone. */
+    fun runSpeedTest() {
+        if (speedRunning) return
+        val model = settings.offlineModel.ifEmpty { offlineAll.firstOrNull { File(it.id).name !in settings.modelsOff }?.id.orEmpty() }
+        if (model.isEmpty()) { speedResult = "Download or pick an offline model first."; return }
+        if (!BundledLlama.available(app)) { speedResult = "This build has no built-in engine."; return }
+        speedRunning = true; speedResult = "Testing the CPU engine…"
+        Thread {
+            fun measure(variant: String): Double {
+                engineForce = variant
+                try { bundledServer.stop() } catch (_: Exception) { }
+                val err = bundledServer.ensure(model) { main.post { speedResult = it } }
+                if (err != null) return -1.0
+                val body = org.json.JSONObject().put("prompt", "Write a short story about a cat who learns to fly.").put("n_predict", 48).put("cache_prompt", false).put("temperature", 0.7).toString()
+                val r = try { transport.post("http://127.0.0.1:${LocalLlama.PORT}/completion", emptyMap(), body.toByteArray(), "application/json", 180000) } catch (e: Exception) { return -1.0 }
+                return EnginePick.parseSpeed(r.body)
+            }
+            try {
+                val cpu = measure(EnginePick.CPU)
+                if (cpu <= 0) { main.post { speedResult = "The test could not run the CPU engine. Check the model loads first." }; return@Thread }
+                var gpu: Double? = null
+                if (BundledLlama.hasGpu(app)) {
+                    main.post { speedResult = "Testing the GPU engine…" }
+                    val g = measure(EnginePick.GPU)
+                    gpu = if (g > 0) g else { main.post { }; 0.0 }
+                }
+                val best = EnginePick.fastest(cpu, gpu ?: 0.0)
+                settings.engineBest = best
+                main.post { speedResult = EnginePick.summary(cpu, gpu) + if (gpu == 0.0) " The GPU engine did not start on this phone." else "" }
+            } finally {
+                engineForce = null
+                try { bundledServer.stop() } catch (_: Exception) { }
+                main.post { speedRunning = false }
+            }
+        }.start()
+    }
     private fun useBundled() = settings.builtinEngine && BundledLlama.available(app)
     private fun serverNow(): LocalServer = if (useBundled()) bundledServer else if (rootNow) rootServer else termuxServer
     private val localServer: LocalServer = object : LocalServer {
-        override fun ensure(model: String, onWait: (String) -> Unit): String? = serverNow().ensure(model, onWait)
+        override fun ensure(model: String, onWait: (String) -> Unit): String? {
+            val e = serverNow().ensure(model, onWait)
+            if (e != null && useBundled() && engineForce == null && engineNow() == EnginePick.GPU) {
+                gpuBroken = true // the GPU engine would not start here: carry on with the CPU one
+                try { bundledServer.stop() } catch (_: Exception) { }
+                return serverNow().ensure(model, onWait)
+            }
+            return e
+        }
         override fun stop() { try { bundledServer.stop(); if (rootNow) rootServer.stop() else termuxServer.stop() } catch (_: Exception) { } }
     }
 

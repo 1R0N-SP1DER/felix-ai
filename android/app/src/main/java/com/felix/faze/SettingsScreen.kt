@@ -418,6 +418,14 @@ private fun AgentTab(core: FazeCore) {
             SettingRow("Built-in engine", "Runs offline models inside Faze: no Termux, no root, nothing to install. Turn it off only to use your own llama.cpp from Termux or root.") {
                 FazeSwitch(builtin, { builtin = it; core.settings.builtinEngine = it })
             }
+            if (BundledLlama.hasGpu(engineCtx) && builtin) {
+                var mode by remember { mutableStateOf(core.settings.engineMode) }
+                SettingRow("Engine", "Auto uses whichever the speed test found faster on this phone. GPU hands the work to the graphics chip and may help on newer phones; if it will not start, Faze falls back to the CPU.") {}
+                Seg(listOf("auto" to "Auto", "cpu" to "CPU", "gpu" to "GPU"), mode, small = true) { mode = it; core.setEngineMode(it) }
+                WideButton(if (core.speedRunning) "Testing…" else "Test speed on this phone") { core.runSpeedTest() }
+                if (core.speedResult.isNotEmpty()) Hint(core.speedResult)
+                else if (core.settings.engineBest.isNotEmpty()) Hint("Last test: the ${core.settings.engineBest.uppercase()} engine was faster.")
+            }
         } else Hint("This build has no built-in engine, so offline models need root or Termux.")
         var threads by remember { mutableStateOf(core.settings.offlineThreads.toString()) }
         var ctxSize by remember { mutableStateOf(core.settings.offlineCtx.toString()) }

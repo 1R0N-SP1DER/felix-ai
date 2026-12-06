@@ -52,8 +52,62 @@ jobs:
           path: libllama_server.so
           if-no-files-found: error
 
+  # An experiment: the same server with the Vulkan backend, so phones whose graphics chip is fast enough can use it. It may fail without stopping the rest of the build.
+  llama-server-vulkan:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Look for a finished build of this llama.cpp release
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: libllama_server_vulkan.so
+          key: llama-server-vulkan-${{ env.LLAMA_TAG }}-v1
+
+      - name: Get llama.cpp
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ${{ env.LLAMA_TAG }}
+          path: llama.cpp
+
+      - name: Build llama-server with Vulkan for Android
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          SYSROOT="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          git clone --depth 1 https://github.com/KhronosGroup/Vulkan-Headers.git vkh
+          cp -r vkh/include/vulkan vkh/include/vk_video "$SYSROOT/usr/include/"
+          GLSLC="$NDK/shader-tools/linux-x86_64/glslc"
+          ls -l "$GLSLC"
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git spirv
+          cmake -S spirv -B spirv-build -DCMAKE_INSTALL_PREFIX="$PWD/deps" -DSPIRV_HEADERS_ENABLE_TESTS=OFF
+          cmake --install spirv-build
+          cp -r "$PWD/deps/include/spirv" "$SYSROOT/usr/include/"
+          cmake -S llama.cpp -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DLLAMA_CURL=OFF -DLLAMA_OPENSSL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF \
+            -DGGML_VULKAN=ON -DVulkan_GLSLC_EXECUTABLE="$GLSLC" \
+            -DCMAKE_FIND_ROOT_PATH="$PWD/deps" -DCMAKE_PREFIX_PATH="$PWD/deps" \
+            -DVulkan_INCLUDE_DIR="$SYSROOT/usr/include" \
+            -DVulkan_LIBRARY="$SYSROOT/usr/lib/aarch64-linux-android/29/libvulkan.so"
+          cmake --build build --target llama-server -j"$(nproc)"
+          cp build/bin/llama-server libllama_server_vulkan.so
+          "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" libllama_server_vulkan.so
+          ls -l libllama_server_vulkan.so
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: libllama_server_vulkan
+          path: libllama_server_vulkan.so
+          if-no-files-found: error
+
   build:
-    needs: llama-server
+    needs: [llama-server, llama-server-vulkan]
+    if: ${{ !cancelled() && needs.llama-server.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -62,6 +116,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: libllama_server
+          path: android/app/src/main/jniLibs/arm64-v8a
+
+      - name: Add the Vulkan engine too, when it was built
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: libllama_server_vulkan
           path: android/app/src/main/jniLibs/arm64-v8a
 
       - uses: actions/setup-java@v4
