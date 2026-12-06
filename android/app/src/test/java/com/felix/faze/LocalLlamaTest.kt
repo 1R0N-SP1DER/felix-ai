@@ -139,7 +139,7 @@ class LocalLlamaTest {
     @Test fun stoppingTakesTheMemoryBack() {
         val r = Rig(served = "x")
         r.control.stop()
-        assertEquals(listOf("pkill -f 'port 8088'"), r.ran)
+        assertEquals(listOf("pkill -f '[p]ort 8088'"), r.ran)
     }
 
     // ---- the chat

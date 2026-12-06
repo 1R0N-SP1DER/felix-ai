@@ -418,6 +418,14 @@ private fun AgentTab(core: FazeCore) {
             SettingRow("Built-in engine", "Runs offline models inside Faze: no Termux, no root, nothing to install. Turn it off only to use your own llama.cpp from Termux or root.") {
                 FazeSwitch(builtin, { builtin = it; core.settings.builtinEngine = it })
             }
+            if (builtin) {
+                var diag by remember { mutableStateOf("") }
+                var diagBusy by remember { mutableStateOf(false) }
+                WideButton(if (diagBusy) "Checking…" else "Diagnose the built-in engine") {
+                    if (!diagBusy) { diagBusy = true; Thread { val r = BundledLlama.diagnose(engineCtx); android.os.Handler(android.os.Looper.getMainLooper()).post { diag = r; diagBusy = false } }.start() }
+                }
+                if (diag.isNotEmpty()) androidx.compose.foundation.text.selection.SelectionContainer { Hint(diag) }
+            }
             if (BundledLlama.hasGpu(engineCtx) && builtin) {
                 var mode by remember { mutableStateOf(core.settings.engineMode) }
                 SettingRow("Engine", "Auto uses whichever the speed test found faster on this phone. GPU hands the work to the graphics chip and may help on newer phones; if it will not start, Faze falls back to the CPU.") {}
