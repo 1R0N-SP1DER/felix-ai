@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -84,8 +85,14 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         PageHeader("Models", onBack) {
+            // the plus is drawn, not typed, so it sits exactly in the middle of the circle
+            val ink = Palette.AccentInk
             Box(Modifier.size(38.dp).clip(CircleShape).background(Palette.Accent).clickable { adding = true }, contentAlignment = Alignment.Center) {
-                Text("+", color = Palette.AccentInk, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+                androidx.compose.foundation.Canvas(Modifier.size(38.dp)) {
+                    val c = center; val arm = 7.dp.toPx(); val w = 2.4.dp.toPx()
+                    drawLine(ink, androidx.compose.ui.geometry.Offset(c.x - arm, c.y), androidx.compose.ui.geometry.Offset(c.x + arm, c.y), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                    drawLine(ink, androidx.compose.ui.geometry.Offset(c.x, c.y - arm), androidx.compose.ui.geometry.Offset(c.x, c.y + arm), w, androidx.compose.ui.graphics.StrokeCap.Round)
+                }
             }
         }
         var tab by remember { mutableStateOf("discover") }
@@ -176,7 +183,6 @@ fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
           }
         }
     }
-
     if (adding) {
         var link by remember { mutableStateOf("") }
         var linkError by remember { mutableStateOf("") }
