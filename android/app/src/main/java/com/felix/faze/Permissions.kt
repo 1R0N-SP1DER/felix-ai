@@ -18,6 +18,11 @@ object PermissionPolicy {
         "write_clipboard" to Tier.CONFIRM,
         "vibrate" to Tier.SAFE,
         "search_web" to Tier.SAFE,
+        "github_repos" to Tier.SAFE,
+        "github_repo" to Tier.SAFE,
+        "github_read_file" to Tier.SAFE,
+        "github_commits" to Tier.SAFE,
+        "github_issues" to Tier.SAFE,
         "open_url" to Tier.SAFE,
         "open_app" to Tier.SAFE,
         "read_calendar" to Tier.SAFE, // Android's own permission prompt is the consent
