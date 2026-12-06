@@ -881,6 +881,18 @@ class FazeCore(private val app: Application) : EngineListener {
     /** Total memory of the phone, and how much of it the offline AI may use (Settings and the models page share this). */
     val github = GitHubApi(transport) { settings.githubToken }
 
+    /** Changes whenever the name or picture does, so the sidebar and Settings redraw. */
+    var profileRev by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun setUserName(name: String) { settings.user = name.trim().take(40); profileRev++ }
+
+    fun setProfilePhoto(uri: android.net.Uri) {
+        Thread { val ok = ProfilePhoto.save(app, uri); main.post { if (ok) profileRev++ else activity.add("profile", "That picture could not be read.") } }.start()
+    }
+
+    fun clearProfilePhoto() { ProfilePhoto.clear(app); profileRev++ }
+
     /** The login in progress: the short code to type on github.com, and how it is going. */
     var ghCode by androidx.compose.runtime.mutableStateOf<GitHubAuth.Code?>(null)
         private set
