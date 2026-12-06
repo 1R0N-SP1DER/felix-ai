@@ -38,7 +38,7 @@ object GgufStore {
     /** (path, size) of every model Faze itself can see. */
     fun installed(app: Context): List<Pair<String, Long>> =
         (LocalLlama.plainDirs + dir(app).path).distinct().flatMap { d ->
-            try { File(d).walkTopDown().maxDepth(3).filter { it.isFile && it.name.endsWith(".gguf") && !it.name.contains("mmproj", true) }.map { it.path to it.length() }.toList() } catch (_: Exception) { emptyList() }
+            try { File(d).walkTopDown().maxDepth(3).filter { it.isFile && it.name.endsWith(".gguf") && !LocalLlama.isNotAModel(it.name) && it.length() > 20_000_000L }.map { it.path to it.length() }.toList() } catch (_: Exception) { emptyList() }
         }.distinctBy { it.first }.sortedBy { it.first.lowercase() }
 }
 

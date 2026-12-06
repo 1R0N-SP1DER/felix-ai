@@ -5,7 +5,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,14 +55,16 @@ fun RamLimitRow(core: FazeCore) {
     Hint("${core.ramShare}% of ${RamBudget.gb(total)} = ${RamBudget.gb(limit)}" + if (core.ramShare <= RamBudget.DEFAULT_PCT) " (cautious)" else if (core.ramShare >= 70) " (risky: other apps may be closed)" else "")
 }
 
-/** Download, import and manage the offline models. */
+/** The Models page: search first, then what suits this phone, then what is already here. The + button adds a file or a link of your own. */
 @Composable
-fun ModelLibrary(core: FazeCore) {
+fun ModelsScreen(core: FazeCore, onBack: () -> Unit) {
     val context = LocalContext.current
     val dl = core.downloader
     LaunchedEffect(Unit) { dl.scanPending(); core.loadModels("offline") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) dl.importFrom(uri) }
     var confirm by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var showBig by remember { mutableStateOf(false) }
     val limit = core.ramLimitMb()
     val off = core.settings.modelsOff
 
@@ -66,8 +74,6 @@ fun ModelLibrary(core: FazeCore) {
     val byName = found.entries.associateBy { File(it.key).name }
     val listed = LocalCatalog.all.map { it.file }.toSet()
 
-    RamLimitRow(core)
-    Hint("Models are saved in /sdcard/models. Downloads use four connections each, several models can download at once, and a stopped or dropped download carries on from where it was.")
     @Composable
     fun entry(title: String, tags: List<String>, blurb: String, file: String, url: String, bytes: Long) {
         val have = byName[file]
@@ -75,70 +81,126 @@ fun ModelLibrary(core: FazeCore) {
             onDownload = { dl.start(file, url) }, onPause = { dl.pause(file) }, onCancel = { dl.cancel(file) },
             onUse = { have?.let { core.pickModel("offline", it.key) } }, onToggle = { have?.let { core.setModelOff(it.key, file !in off) } }, onRemove = { have?.let { confirm = it.key } })
     }
-    for (g in LocalCatalog.groups) {
-        val inGroup = LocalCatalog.all.filter { it.group == g }
-        if (inGroup.isEmpty()) continue
-        Text(g.uppercase(), color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 16.dp, start = 4.dp))
-        for (m in inGroup) entry(m.name, m.tags, m.blurb, m.file, m.url, m.bytes)
-    }
 
-    Text("FIND MORE ON HUGGING FACE", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 18.dp, start = 4.dp))
-    Hint("Search every GGUF model on Hugging Face, newest and most downloaded first. Pick a file: Q4_K_M is the usual good choice, smaller numbers are smaller and a little less accurate.")
-    var query by remember { mutableStateOf("") }
-    var repos by remember { mutableStateOf<List<HfSearch.Repo>?>(null) }
-    var searching by remember { mutableStateOf(false) }
-    var openRepo by remember { mutableStateOf("") }
-    var files by remember { mutableStateOf<List<HfSearch.File>?>(null) }
-    var hfError by remember { mutableStateOf("") }
-    val http = remember { okhttp3.OkHttpClient() }
-    fun get(url: String): String = http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Hugging Face answered ${r.code}"); r.body?.string().orEmpty() }
-    fun search(q: String) {
-        if (q.isBlank() || searching) return
-        query = q; searching = true; hfError = ""; openRepo = ""; files = null
-        Thread {
-            try { val r = HfSearch.parseRepos(get(HfSearch.searchUrl(q))); repos = r; if (r.isEmpty()) hfError = "Nothing found for \"$q\"" }
-            catch (e: Exception) { hfError = "Could not reach Hugging Face (${e.message ?: "network error"})" }
-            searching = false
-        }.start()
-    }
-    FieldBox(query, false, Modifier.fillMaxWidth().padding(vertical = 6.dp)) { query = it }
-    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        for ((label, q) in listOf("Popular" to "instruct", "Uncensored" to "abliterated", "Small" to "1b instruct", "Coding" to "coder", "Reasoning" to "thinking")) {
-            Text(label, color = Palette.Accent, fontSize = 13.sp, modifier = Modifier.clickable { search(q) }.padding(vertical = 6.dp))
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        PageHeader("Models", onBack) {
+            Box(Modifier.size(38.dp).clip(CircleShape).background(Palette.Accent).clickable { adding = true }, contentAlignment = Alignment.Center) {
+                Text("+", color = Palette.AccentInk, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+            }
         }
-    }
-    WideButton(if (searching) "Searching…" else "Search") { search(query) }
-    if (hfError.isNotEmpty()) Text(hfError, color = Palette.Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-    for (r in repos.orEmpty()) {
-        Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Faint).clickable {
-            if (openRepo == r.id) openRepo = "" else {
-                openRepo = r.id; files = null; hfError = ""
+        var tab by remember { mutableStateOf("discover") }
+        val installedCount = found.entries.count { File(it.key).name !in off } + found.entries.count { File(it.key).name in off }
+        Box(Modifier.padding(horizontal = 18.dp, vertical = 6.dp)) { Seg(listOf("discover" to "Discover", "phone" to "On this phone ($installedCount)"), tab, small = true) { tab = it } }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp)) {
+          if (tab == "phone") {
+            if (found.isEmpty() && dl.states.isEmpty()) Text("Nothing here yet. Download a model from Discover, or tap + to add a file or a link.", color = Palette.Muted, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
+            for ((name, st) in dl.states) if (byName[name] == null) {
+                val cat = LocalCatalog.all.firstOrNull { it.file == name }
+                ModelRow(cat?.name ?: name.removeSuffix(".gguf"), cat?.tags.orEmpty(), if (cat != null) cat.blurb else "Copying into the models folder", size(st.total), true, null, false, st,
+                    { cat?.let { dl.start(it.file, it.url) } }, { dl.pause(name) }, { dl.cancel(name) }, {}, {}, {})
+            }
+            for (e in found.entries) {
+                val name = File(e.key).name
+                val cat = LocalCatalog.all.firstOrNull { it.file == name }
+                ModelRow(cat?.name ?: name.removeSuffix(".gguf"), cat?.tags.orEmpty(), cat?.blurb ?: File(e.key).parentFile?.path.orEmpty(), if (e.value > 0) size(e.value) else "",
+                    fits = e.value <= 0 || RamBudget.fits(e.value, limit), installedPath = e.key, isOff = name in off, state = null, onDownload = {}, onPause = {}, onCancel = {},
+                    onUse = { core.pickModel("offline", e.key) }, onToggle = { core.setModelOff(e.key, name !in off) }, onRemove = { confirm = e.key })
+            }
+            Box(Modifier.height(24.dp))
+          } else {
+            // search comes first
+            var query by remember { mutableStateOf("") }
+            var repos by remember { mutableStateOf<List<HfSearch.Repo>?>(null) }
+            var searching by remember { mutableStateOf(false) }
+            var openRepo by remember { mutableStateOf("") }
+            var files by remember { mutableStateOf<List<HfSearch.File>?>(null) }
+            var hfError by remember { mutableStateOf("") }
+            val http = remember { okhttp3.OkHttpClient() }
+            fun get(url: String): String = http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r -> if (!r.isSuccessful) throw java.io.IOException("Hugging Face answered ${r.code}"); r.body?.string().orEmpty() }
+            fun search(q: String) {
+                if (q.isBlank() || searching) return
+                query = q; searching = true; hfError = ""; openRepo = ""; files = null
                 Thread {
-                    try { val f = HfSearch.parseFiles(get(HfSearch.filesUrl(r.id))); files = f; if (f.isEmpty()) hfError = "No downloadable GGUF files in ${r.id}" }
-                    catch (e: Exception) { hfError = "Could not list the files (${e.message ?: "network error"})" }
+                    try { val r = HfSearch.parseRepos(get(HfSearch.searchUrl(q))); repos = r; if (r.isEmpty()) hfError = "Nothing found for \"$q\"" }
+                    catch (e: Exception) { hfError = "Could not reach Hugging Face (${e.message ?: "network error"})" }
+                    searching = false
                 }.start()
             }
-        }.padding(12.dp)) {
-            Text(r.id, color = Palette.Text, fontSize = 14.sp)
-            Text("${if (r.downloads >= 1000) "${r.downloads / 1000}k" else r.downloads.toString()} downloads  ·  tap for files", color = Palette.Muted, fontSize = 12.sp)
-        }
-        if (openRepo == r.id) {
-            if (files == null && hfError.isEmpty()) Text("Loading files…", color = Palette.Dim, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
-            for (f in files.orEmpty()) entry(f.name.removeSuffix(".gguf"), listOfNotNull(f.quant.ifEmpty { null }), r.id, f.name, HfSearch.fileUrl(r.id, f.path), f.bytes)
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FieldBox(query, false, Modifier.weight(1f)) { query = it }
+                Text(if (searching) "…" else "Search", color = Palette.Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { search(query) }.padding(horizontal = 8.dp, vertical = 10.dp))
+            }
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                for ((label, q) in listOf("Popular" to "instruct", "Uncensored" to "abliterated", "Small" to "1b instruct", "Coding" to "coder", "Reasoning" to "thinking", "Vision" to "vl")) {
+                    Text(label, color = Palette.Accent, fontSize = 13.sp, modifier = Modifier.clickable { search(q) }.padding(vertical = 6.dp))
+                }
+            }
+            if (hfError.isNotEmpty()) Text(hfError, color = Palette.Bad, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            for (r in repos.orEmpty()) {
+                Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Faint).clickable {
+                    if (openRepo == r.id) openRepo = "" else {
+                        openRepo = r.id; files = null; hfError = ""
+                        Thread {
+                            try { val f = HfSearch.parseFiles(get(HfSearch.filesUrl(r.id))); files = f; if (f.isEmpty()) hfError = "No downloadable GGUF files in ${r.id}" }
+                            catch (e: Exception) { hfError = "Could not list the files (${e.message ?: "network error"})" }
+                        }.start()
+                    }
+                }.padding(12.dp)) {
+                    Text(r.id, color = Palette.Text, fontSize = 14.sp)
+                    Text("${if (r.downloads >= 1000) "${r.downloads / 1000}k" else r.downloads.toString()} downloads  ·  tap for files", color = Palette.Muted, fontSize = 12.sp)
+                }
+                if (openRepo == r.id) {
+                    if (files == null && hfError.isEmpty()) Text("Loading files…", color = Palette.Dim, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
+                    for (f in files.orEmpty()) entry(f.name.removeSuffix(".gguf"), listOfNotNull(f.quant.ifEmpty { null }), r.id, f.name, HfSearch.fileUrl(r.id, f.path), f.bytes)
+                }
+            }
+
+            // what suits this phone
+            val picks = Recommend.forPhone(LocalCatalog.all, limit)
+            Text("RECOMMENDED FOR YOUR PHONE", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
+            Hint("Picked for your ${RamBudget.gb(core.ramTotalMb())} of memory and a limit of ${RamBudget.gb(limit)}. Change the limit below and this list follows.")
+            for (m in picks.fit) {
+                val badge = if (m == picks.best) "Best for your phone" else if (m == picks.bestUncensored) "Best uncensored for you" else null
+                entry(m.name, listOfNotNull(badge) + m.tags, m.blurb, m.file, m.url, m.bytes)
+            }
+            if (picks.tooBig.isNotEmpty()) {
+                Text(if (showBig) "▾  Needs more memory (${picks.tooBig.size})" else "▸  Needs more memory (${picks.tooBig.size})", color = Palette.Dim, fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 14.dp).clickable { showBig = !showBig }.padding(vertical = 6.dp))
+                if (showBig) for (m in picks.tooBig) entry(m.name, m.tags, m.blurb, m.file, m.url, m.bytes)
+            }
+
+            Text("MEMORY", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 22.dp, start = 4.dp))
+            RamLimitRow(core)
+            Hint("Models are saved in /sdcard/models. Downloads use four connections each, several can run at once, and a stopped or dropped download carries on from where it was.")
+            Box(Modifier.height(30.dp))
+          }
         }
     }
 
-    val others = found.entries.filter { File(it.key).name !in listed }
-    val importing = dl.states.filter { it.key !in listed && byName[it.key] == null }
-    if (others.isNotEmpty() || importing.isNotEmpty()) Text("ON THIS PHONE", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
-    for ((name, st) in importing) ModelRow(name.removeSuffix(".gguf"), emptyList(), "Copying into the models folder", "", true, null, false, st, {}, {}, { dl.cancel(name) }, {}, {}, {})
-    for (e in others) {
-        val name = File(e.key).name
-        ModelRow(name.removeSuffix(".gguf"), emptyList(), File(e.key).parentFile?.path.orEmpty(), if (e.value > 0) size(e.value) else "", fits = e.value <= 0 || RamBudget.fits(e.value, limit),
-            installedPath = e.key, isOff = name in off, state = null, onDownload = {}, onPause = {}, onCancel = {}, onUse = { core.pickModel("offline", e.key) },
-            onToggle = { core.setModelOff(e.key, name !in off) }, onRemove = { confirm = e.key })
+    if (adding) {
+        var link by remember { mutableStateOf("") }
+        var linkError by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            containerColor = Palette.Surface,
+            title = { Text("Add a model", color = Palette.Text) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    WideButton("Choose a file from this phone") { adding = false; picker.launch(arrayOf("*/*")) }
+                    Text("or paste a link straight to a .gguf file", color = Palette.Dim, fontSize = 13.sp)
+                    FieldBox(link, false, Modifier.fillMaxWidth()) { link = it; linkError = "" }
+                    if (linkError.isNotEmpty()) Text(linkError, color = Palette.Bad, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Text("Download", color = Palette.Accent, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable {
+                    val parsed = LinkDownload.parse(link)
+                    if (parsed == null) linkError = "That is not a link to a .gguf file (it must start with https:// and end in .gguf)" else { dl.start(parsed.first, parsed.second); adding = false }
+                }.padding(12.dp))
+            },
+            dismissButton = { Text("Cancel", color = Palette.Dim, modifier = Modifier.clickable { adding = false }.padding(12.dp)) },
+        )
     }
-    WideButton("Import a .gguf file from this phone") { picker.launch(arrayOf("*/*")) }
     confirm?.let { path ->
         AlertDialog(
             onDismissRequest = { confirm = null },

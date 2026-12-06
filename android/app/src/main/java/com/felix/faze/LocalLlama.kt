@@ -52,11 +52,14 @@ object LocalLlama {
 
     fun findBinaryCommand() = "find $TERMUX -maxdepth 6 -name llama-server -type f 2>/dev/null"
 
+    /** llama.cpp ships test files that hold only a word list (ggml-vocab-*.gguf) and vision add-ons (mmproj): neither can answer anything. */
+    fun isNotAModel(name: String) = name.startsWith("ggml-vocab", ignoreCase = true) || name.contains("mmproj", ignoreCase = true)
+
     fun label(path: String): String = File(path).name.removeSuffix(".gguf")
 
     fun parseModels(output: String): List<ModelOption> =
         output.lines().map { it.trim() }
-            .filter { it.endsWith(".gguf") && isSafePath(it) && !File(it).name.contains("mmproj", ignoreCase = true) }
+            .filter { it.endsWith(".gguf") && isSafePath(it) && !isNotAModel(File(it).name) }
             .distinct().sortedBy { label(it).lowercase() }
             .map { ModelOption(it, label(it), File(it).parentFile?.name.orEmpty()) }
 

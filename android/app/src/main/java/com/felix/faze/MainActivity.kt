@@ -122,6 +122,7 @@ fun FazeRoot(vm: ChatViewModel = viewModel()) {
                 onOpen = { id -> core.openChat(id); scope.launch { drawer.close() } },
                 onSettings = { settings = true; scope.launch { drawer.close() } },
                 onDevices = { page = "devices"; scope.launch { drawer.close() } },
+                onModels = { page = "models"; scope.launch { drawer.close() } },
                 onActivity = { page = "activity"; scope.launch { drawer.close() } },
                 onPcRemote = { deviceId = core.deviceRows().firstOrNull { it.connected }?.id ?: ""; page = "pcremote"; scope.launch { drawer.close() } },
                 onClose = { scope.launch { drawer.close() } },
@@ -129,6 +130,7 @@ fun FazeRoot(vm: ChatViewModel = viewModel()) {
         },
     ) {
         if (page == "devices") DevicesScreen(core, { page = "" }, onOpen = { deviceId = it; page = if (core.isPhone(it)) "phoneremote" else "device" }, onPad = { page = "btpad" })
+        else if (page == "models") ModelsScreen(core) { page = "" }
         else if (page == "btpad") BtPadScreen(core) { page = "devices" }
         else if (page == "phoneremote") PhoneRemoteScreen(core, deviceId) { page = "devices" }
         else if (page == "device") DevicePage(core, deviceId, { page = "devices" }, onControl = { page = "pcremote" }, onOverlay = { page = "pcoverlay" }, onMedia = { page = "pcmedia:$it" })

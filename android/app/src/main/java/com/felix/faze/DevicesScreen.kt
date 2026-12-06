@@ -76,7 +76,6 @@ fun DevicesScreen(core: FazeCore, onBack: () -> Unit, onOpen: (String) -> Unit =
             for (d in rows) DeviceCard(core, d, onOpen) { core.removeDevice(d.id) }
             Overview(core, rows)
             Text("ADD AND SET UP", color = Palette.Muted, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-            Tool("models", "Offline models", "Download, import and manage the AI that runs on this phone", tool, { tool = it }) { ModelLibrary(core) }
             Tool("setup", "Setup check", "What still needs turning on", tool, { tool = it }) { SetupCard() }
             Tool("check", "Check screen sharing", "Find out why a screen is black or slow", tool, { tool = it }) {
                 var lines by remember { mutableStateOf<List<String>>(emptyList()) }
