@@ -31,6 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+private fun readPicked(context: android.content.Context, uri: android.net.Uri): Pair<String, ByteArray>? = try {
+    var name = "file"
+    context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) name = c.getString(0) ?: name }
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    if (bytes == null || bytes.size > 5_000_000) null else name to bytes
+} catch (e: Exception) { null }
+
 @Composable
 private fun TextArea(value: String, hint: String, onChange: (String) -> Unit) {
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Palette.Faint).border(1.dp, Palette.Line, RoundedCornerShape(10.dp)).padding(12.dp)) {
@@ -47,7 +54,18 @@ fun PersonalityScreen(core: FazeCore, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         PageHeader("Personality", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val pctx = androidx.compose.ui.platform.LocalContext.current
+            var note by remember { mutableStateOf("") }
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    val f = readPicked(pctx, uri)
+                    val t = if (f == null) "" else Customization.parsePersonality(String(f.second, Charsets.UTF_8))
+                    if (t.isBlank()) note = "Could not read a personality from that file." else { custom = t; core.settings.personalityCustom = t; note = "Imported ${f?.first}." }
+                }
+            }
             Text("How FAZE talks to you. It applies to every chat, typed or spoken.", color = Palette.Dim, fontSize = 13.sp)
+            WideButton("Import a personality file (.md)") { pick.launch(arrayOf("*/*")) }
+            if (note.isNotEmpty()) Text(note, color = Palette.Dim, fontSize = 13.sp)
             for (t in Customization.TONES) {
                 val sel = t.id == tone
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Surface2).border(1.dp, if (sel) Palette.Accent else Palette.Surface2, RoundedCornerShape(14.dp))
@@ -73,21 +91,38 @@ fun SkillsScreen(core: FazeCore, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         PageHeader("Skills", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("A skill is a set of instructions FAZE follows when its situation comes up, for example how you like code reviewed or how to write your emails. Switch them on and off any time.", color = Palette.Dim, fontSize = 13.sp)
+            Text("A skill is a set of instructions FAZE follows when its situation comes up. Import Claude skills (a SKILL.md file or a skill .zip) or write your own, and switch them on and off any time.", color = Palette.Dim, fontSize = 13.sp)
             skills.forEachIndexed { i, s ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(s.name, color = if (s.on) Palette.Text else Palette.Muted, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                        FazeSwitch(s.on, { skills[i] = Skill(s.name, s.text, it); save() })
+                        FazeSwitch(s.on, { skills[i] = Skill(s.name, s.text, it, s.description); save() })
                     }
-                    Text(s.text, color = Palette.Dim, fontSize = 13.sp, maxLines = 3)
+                    Text(s.description.ifBlank { s.text }, color = Palette.Dim, fontSize = 13.sp, maxLines = 3)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Edit", color = Palette.Accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { editing = i; name = s.name; text = s.text }.padding(horizontal = 10.dp, vertical = 8.dp))
                         Text("Delete", color = Palette.Bad, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { skills.removeAt(i); save() }.padding(horizontal = 10.dp, vertical = 8.dp))
                     }
                 }
             }
-            if (editing == null) WideButton("Add a skill") { editing = -1; name = ""; text = "" }
+            val sctx = androidx.compose.ui.platform.LocalContext.current
+            var note by remember { mutableStateOf("") }
+            val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+                var added = 0
+                for (u in uris) {
+                    val f = readPicked(sctx, u) ?: continue
+                    for (sk in Customization.skillsFromBytes(f.first, f.second)) {
+                        val at = skills.indexOfFirst { it.name.equals(sk.name, true) }
+                        if (at >= 0) skills[at] = sk else skills.add(sk)
+                        added++
+                    }
+                }
+                if (added > 0) save()
+                note = if (added > 0) "Imported $added skill" + (if (added == 1) "." else "s.") else "No skill found. Pick a SKILL.md or a skill .zip."
+            }
+            WideButton("Import skills (SKILL.md or .zip)") { pick.launch(arrayOf("*/*")) }
+            if (note.isNotEmpty()) Text(note, color = Palette.Dim, fontSize = 13.sp)
+            if (editing == null) WideButton("Write a skill yourself") { editing = -1; name = ""; text = "" }
             else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Surface2).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (editing == -1) "New skill" else "Edit skill", color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 FieldBox(name, false, Modifier.fillMaxWidth()) { name = it }
@@ -96,7 +131,7 @@ fun SkillsScreen(core: FazeCore, onBack: () -> Unit) {
                     Text("Save", color = Palette.Accent, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable {
                         if (name.isNotBlank() && text.isNotBlank()) {
                             val e = editing ?: -1
-                            if (e >= 0 && e < skills.size) skills[e] = Skill(name.trim(), text.trim(), skills[e].on) else skills.add(Skill(name.trim(), text.trim()))
+                            if (e >= 0 && e < skills.size) skills[e] = Skill(name.trim(), text.trim(), skills[e].on, skills[e].description) else skills.add(Skill(name.trim(), text.trim()))
                             save(); editing = null
                         }
                     }.padding(horizontal = 12.dp, vertical = 10.dp))
